@@ -2,8 +2,12 @@
 
 ## Authors
 
-- **Raban Heller**. Author, maintainer.
+- **Raban Heller**. Author, maintainer, copyright holder.
   
+
+- **Damith A. Senanayake**. Copyright holder.  
+  Author of the original SONG algorithm and its BSD-3-Clause Python
+  implementation; see inst/COPYRIGHTS
 
 ## Citation
 
