@@ -2,7 +2,7 @@
 
 ## Authors
 
-- **Raban Heller**. Author, maintainer, copyright holder.
+- **R. Heller**. Author, maintainer, copyright holder.
   
 
 - **Damith A. Senanayake**. Copyright holder.  
@@ -20,7 +20,7 @@ https://github.com/cttir/songR
 
     @Manual{,
       title = {songR: Self-Organizing Nebulous Growths for Dimensionality Reduction},
-      author = {Raban Heller},
+      author = {R. Heller},
       year = {2026},
       note = {R package version 0.1.0},
       url = {https://github.com/cttir/songR},
