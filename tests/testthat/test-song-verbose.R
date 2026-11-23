@@ -61,3 +61,41 @@ test_that("print/summary handle a converged model and a no-edge model", {
   expect_match(out, "Edges: 0")
   expect_false(grepl("Mean edge strength", out))
 })
+
+test_that("print names the class in its header line and returns its input", {
+  m <- song(as.matrix(iris[1:60, 1:4]), epochs = 3L, seed = 1L,
+            verbose = FALSE, dispersion = FALSE)
+  out <- utils::capture.output(res <- withVisible(print(m)))
+  expect_identical(out[1L], "<song_model> SONG model")
+  expect_identical(out[2L], "  Input: 60 points in 4 dimensions")
+  expect_false(res$visible)
+  expect_identical(res$value, m)
+})
+
+test_that("print and summary accept models saved without a converged flag", {
+  m <- song(as.matrix(iris[1:60, 1:4]), epochs = 3L, seed = 1L,
+            verbose = FALSE, dispersion = FALSE)
+  m$converged <- NULL
+  expect_output(print(m), "max epochs")
+  expect_output(summary(m), "max epochs")
+})
+
+test_that("song reports a skipped dispersion step when uwot is unavailable", {
+  skip_on_cran() # replaces a binding in the base namespace
+  x <- as.matrix(iris[1:60, 1:4])
+  raw <- song(x, epochs = 3L, seed = 1L, verbose = FALSE, dispersion = FALSE)
+  testthat::local_mocked_bindings(
+    requireNamespace = function(package, ...) !identical(package, "uwot"),
+    .package = "base"
+  )
+  utils::capture.output(
+    expect_message(
+      skipped <- song(x, epochs = 3L, seed = 1L, verbose = TRUE),
+      "uwot.*is not installed"
+    )
+  )
+  expect_identical(skipped$embedding, raw$embedding)
+  expect_identical(skipped$Y, raw$Y)
+  # Quiet fits stay quiet.
+  expect_no_message(song(x, epochs = 3L, seed = 1L, verbose = FALSE))
+})

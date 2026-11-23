@@ -4,10 +4,7 @@
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/CTTIR/songR/actions/workflows/pkgdown.yaml/badge.svg)](https://cttir.github.io/songR/)
-[![CRAN status](https://www.r-pkg.org/badges/version/songR)](https://CRAN.R-project.org/package=songR)
 [![Codecov test coverage](https://codecov.io/gh/CTTIR/songR/branch/main/graph/badge.svg)](https://app.codecov.io/gh/CTTIR/songR?branch=main)
-[![CRAN downloads](https://cranlogs.r-pkg.org/badges/songR)](https://cran.r-project.org/package=songR)
-[![CRAN downloads total](https://cranlogs.r-pkg.org/badges/grand-total/songR)](https://cran.r-project.org/package=songR)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21889964.svg)](https://doi.org/10.5281/zenodo.21889964)
@@ -45,7 +42,7 @@ golden-fixture parity tests. The honest, layer-by-layer picture:
   reference to **≤ 1e-5** (the float32-vs-double floor).
 - **The core SONG embedding** (`dispersion = FALSE`) is **statistically
   identical** to the reference — e.g. AMI 0.949 = 0.949.
-- **The default visualization** (`dispersion = TRUE`) uses a **stronger UMAP
+- **The default visualisation** (`dispersion = TRUE`) uses a **stronger UMAP
   refinement** than the reference's gentle one. songR's raw embedding is more
   collapsed on hard, multi-class data, so the stronger refinement is needed to
   use the full plane — and it **matches or beats the reference's AMI on every
@@ -60,36 +57,39 @@ parity tests (`tests/testthat/test-reference-parity.R`) for the evidence.
 ## Installation
 
 ```r
-# Install from CRAN (when available)
-install.packages("songR")
+# Install the development version from GitHub
+# install.packages("pak")
+pak::pak("CTTIR/songR")
 
-# Or install the development version from GitHub
-# install.packages("devtools")
-devtools::install_github("cttir/songR")
+# Or install the current build from the CTTIR R-universe
+install.packages("songR",
+                 repos = c("https://cttir.r-universe.dev", getOption("repos")))
 ```
 
-## Quick Start
+## Quick start
 
 ```r
 library(songR)
 
-# Fit a SONG model
-model <- song(as.matrix(iris[, 1:4]), seed = 42)
-plot(model, color_by = iris$Species)
+X <- as.matrix(iris[, 1:4])
 
-# Incremental update with new data
-model <- update(model, new_data_matrix)
+# Fit a SONG model on the first 100 flowers
+model <- song(X[1:100, ], seed = 42)
+plot(model, color_by = iris$Species[1:100])
 
-# Project new points into existing embedding
-new_coords <- predict(model, newdata = held_out_matrix)
+# Continue training with the remaining 50 flowers (a new model revision)
+model <- update(model, X[101:150, ], seed = 42)
+
+# Project all points with the updated model
+coords <- predict(model, newdata = X)
 ```
 
 ## Key Features
 
-### Incremental Visualization
+### Incremental Visualisation
 
 Train on an initial batch, then continue training with new data without
-initializing from scratch. An update creates a new model revision; reproject
+initialising from scratch. An update creates a new model revision; reproject
 earlier observations with that revision before combining their coordinates:
 
 ```r
@@ -137,13 +137,15 @@ dark mode support:
 run_songR_app()
 ```
 
-The app supports uploading custom data, tuning all SONG hyperparameters,
-running incremental updates, and exporting embeddings and plots.
+The app runs on the built-in example data or an uploaded CSV file, exposes
+the main SONG, t-SNE and UMAP hyperparameters, and shows the fitted codebook
+graph and model summary. Incremental updates, projection and export are done
+in code with `update()`, `predict()` and `saveRDS()`.
 
 ## When to Use SONG
 
 - **Incremental/streaming data**: Data arrives in batches and you need a
-  stable, growing visualization.
+  stable, growing visualisation.
 - **Heterogeneous increments**: New data may contain classes or structures
   not present in the original data.
 - **Noisy or mixed clusters**: SONG is more tolerant to noise and cluster
@@ -155,7 +157,7 @@ running incremental updates, and exporting embeddings and plots.
 
 ## Vignettes and Tutorials
 
-### CRAN Vignettes
+### Package Vignettes
 
 - **Introduction to songR** -- Full overview of the API with iris and
   songR_blobs examples
@@ -205,9 +207,18 @@ source("tutorials/01_prepare_data.R")
 | `epochs` | 50 | More = better convergence, slower |
 | `epsilon` | 0.9 | Edge decay rate (0--1); lower = sparser graph |
 | `spread_factor` | 0.5 | Growth threshold; higher = more coding vectors |
-| `k` | 3 | Neighborhood size for graph construction |
+| `k` | 3 | Neighbourhood size for graph construction |
 | `dispersion` | TRUE | UMAP refinement step for visual quality |
 | `alpha` | 1.0 | Initial learning rate |
+
+## Acknowledgements
+
+This package is an independent R/C++ re-implementation of the SONG
+algorithm using [RcppArmadillo](https://cran.r-project.org/package=RcppArmadillo).
+The original algorithm was developed by Damith Senanayake, Wei Wang,
+Shalin Naik, and Saman Halgamuge at the University of Melbourne.
+The original Python implementation is available at
+[github.com/damithsenanayake/SONG](https://github.com/damithsenanayake/SONG).
 
 ## Citation
 
@@ -216,9 +227,9 @@ R package and the underlying SONG algorithm:
 
 **R package:**
 
-> Heller, R. (2026). songR: Self-Organizing Nebulous
+> R. Heller (2026). songR: Self-Organizing Nebulous
 > Growths for Dimensionality Reduction. R package version 1.0.0.
-> https://github.com/cttir/songR
+> https://github.com/CTTIR/songR
 
 **Underlying algorithm:**
 
@@ -232,23 +243,14 @@ R package and the underlying SONG algorithm:
 citation("songR")
 ```
 
-## Acknowledgments
-
-This package is an independent R/C++ re-implementation of the SONG
-algorithm using [RcppArmadillo](https://cran.r-project.org/package=RcppArmadillo).
-The original algorithm was developed by Damith Senanayake, Wei Wang,
-Shalin Naik, and Saman Halgamuge at the University of Melbourne.
-The original Python implementation is available at
-[github.com/damithsenanayake/SONG](https://github.com/damithsenanayake/SONG).
-
-## License
+## Licence
 
 MIT (c) Raban Heller
 
 The SONG algorithm implemented here is derived from the reference
 implementation of Senanayake et al., which is licensed under the
 BSD 3-Clause License (© 2020 Damith A. Senanayake). The upstream copyright
-notice and license are reproduced verbatim in
+notice and licence are reproduced verbatim in
 [`inst/COPYRIGHTS`](https://github.com/CTTIR/songR/blob/main/inst/COPYRIGHTS).
 
 ## Use of LLM tools

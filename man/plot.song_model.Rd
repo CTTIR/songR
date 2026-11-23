@@ -4,7 +4,13 @@
 \alias{plot.song_model}
 \title{Plot a SONG Model}
 \usage{
-\method{plot}{song_model}(x, type = c("embedding", "codebook", "graph"), color_by = NULL, ...)
+\method{plot}{song_model}(
+  x,
+  type = c("embedding", "codebook", "graph"),
+  color_by = NULL,
+  ...,
+  legend = TRUE
+)
 }
 \arguments{
 \item{x}{A \code{"song_model"} object.}
@@ -13,26 +19,55 @@
 embedding space), \code{"codebook"} (coding vectors only), or
 \code{"graph"} (coding vectors with edges drawn). Default: \code{"embedding"}.}
 
-\item{color_by}{Optional vector (factor or numeric) of length equal to
+\item{color_by}{Optional vector of length equal to
 the number of input points (for \code{"embedding"}) or coding vectors
-(for \code{"codebook"} and \code{"graph"}) used to color the points.
+(for \code{"codebook"} and \code{"graph"}) used to colour the points.
+Factor, character and logical vectors are treated as categories. Up to
+eight categories are drawn in the Okabe-Ito palette, which stays
+distinguishable under the common forms of colour vision deficiency; more
+categories use evenly spaced hues. Numeric vectors are treated as
+continuous and mapped linearly onto the sequential viridis palette (low
+values dark purple, high values yellow). Missing or nonfinite values are
+drawn in grey.
 After an update, observation labels must follow the update batch, not all
 historical inputs. Codebook and graph plots also accept current-batch
-labels and map their modal value to each prototype; missing-only or empty
-assignments yield a missing label.}
+labels and map them to each prototype: the modal value of categories and
+the mean of numeric values. Missing-only or empty assignments yield a
+missing label.}
 
-\item{...}{Additional arguments passed to \code{\link[graphics]{plot}}.}
+\item{...}{Additional arguments passed to \code{\link[graphics]{plot}}, for
+example \code{main}, \code{xlab}, \code{pch} or \code{cex}. They override
+the defaults of this method. Point colours are set through \code{color_by};
+\code{col} cannot be forwarded because it partially matches that argument.}
+
+\item{legend}{Logical. If \code{TRUE} (default), a legend is drawn at the
+plot corner or edge where it covers the fewest points, in one or two
+columns: the levels of a categorical \code{color_by} with at most 12
+levels, or a key of five evenly spaced values for a numeric
+\code{color_by}.}
 }
 \value{
 Invisible \code{NULL}.
 }
 \description{
-Visualize a \code{"song_model"} as a scatter plot of the embedding,
+Visualise a \code{"song_model"} as a scatter plot of the embedding,
 the codebook, or the codebook graph with edges.
+}
+\details{
+Models with more than two output dimensions are drawn in their first two
+embedding dimensions.
+
+The graph edges and the eighth category colour take the foreground colour of
+the graphics device (\code{par("fg")}), so that they remain visible when the
+plot is drawn on a dark background.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)
 plot(model, color_by = iris$Species)
+
+# Continuous coloring and the codebook graph
+plot(model, color_by = iris$Sepal.Length, main = "Sepal length")
+plot(model, type = "graph", color_by = iris$Species)
 
 }
 \references{

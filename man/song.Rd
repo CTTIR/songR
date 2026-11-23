@@ -31,7 +31,7 @@ with all numeric columns (will be coerced to matrix).}
 
 \item{d}{Integer. Output dimensionality (default: 2).}
 
-\item{k}{Integer. Neighborhood size for the coding-vector graph.
+\item{k}{Integer. Neighbourhood size for the coding-vector graph.
 Corresponds to \code{dim + n_neighbors} in the Python reference.
 Must be \code{>= d + 1} (default: 3, which matches Python's
 \code{n_neighbors = 1} with \code{dim = 2}).}
@@ -42,7 +42,15 @@ Lower values produce sparser, faster-pruning graphs.}
 \item{epochs}{Integer. Number of self-organisation iterations
 (default: 50, matching Python's \code{so_steps}).}
 
-\item{alpha}{Numeric. Initial SO learning rate (default: 1.0).}
+\item{alpha}{Numeric. Initial SO learning rate (default: 1.0). Each sample
+moves its nearest coding vector by this fraction of their distance, and
+the rate decays over the epochs (see \code{lr_sigma}). Values above 1
+overshoot the sample, and large values can make training unstable. There
+is no fixed threshold: it depends on the data, \code{epochs} and
+\code{lr_sigma}. Coding vectors that become nonfinite or leave the range
+of the data by more than a factor of 1000 raise an error of class
+\code{song_error_diverged}; a fit that returns without this error is not
+thereby shown to be stable.}
 
 \item{a}{Numeric. Rational-quadratic kernel parameter (default: 1.577,
 from \code{find_spread_tightness(spread=1, min_dist=0.1)}).}
@@ -65,26 +73,33 @@ edges are pruned. \code{NULL} (default) auto-computes as
 
 \item{max_prototypes}{Integer or \code{NULL}. Maximum number of coding
 vectors. \code{NULL} (default) auto-computes as
-\code{floor(exp(log(n) / 1.5))}, matching the Python reference.}
+\code{floor(exp(log(n) / 1.5))}, matching the Python reference. The
+codebook graph is stored as a dense matrix, so training memory grows with
+the square of this value (at least \code{8 * (max_prototypes + 200)^2}
+bytes; the returned model holds further copies of the graph).}
 
 \item{lr_sigma}{Numeric. Decay constant for the SO learning-rate
 schedule: \code{so_lr = alpha * exp(-lr_sigma * (epoch/epochs)^2)}.
 Default: 5.0 (matches Python).}
 
 \item{dispersion}{Logical. If \code{TRUE} (default) and \pkg{uwot} is
-available, runs a short UMAP refinement step initialised from the SONG
-embedding. This matches the Python reference implementation's
+available, runs a UMAP refinement step initialised from the SONG
+embedding. This follows the Python reference implementation's
 \code{transform()} method and dramatically improves visual cluster
-separation.}
+separation. Without \pkg{uwot} the step is skipped and the raw SONG
+embedding is returned; see Details.}
 
-\item{seed}{Integer or \code{NULL}. Random seed for reproducibility.}
+\item{seed}{Integer or \code{NULL}. Random seed for reproducibility. A
+non-\code{NULL} seed is passed to \code{\link{set.seed}}, so it also
+resets the random number stream of the session; with \code{NULL} the
+current stream is used and advanced.}
 
 \item{verbose}{Logical. Whether to print progress per epoch (default: TRUE).}
 
 \item{feature_manifest}{Optional data frame with exactly these character
 columns, in order: \code{feature}, \code{compartment}, \code{statistic}, \code{unit}, \code{transform},
 \code{normalization}. Rows must follow the named input columns. Describe complete
-externally applied transform/normalization recipes, including parameters or
+externally applied transform/normalisation recipes, including parameters or
 a versioned reference identifier; use \code{"identity"}/\code{"none"} when applicable.
 The manifest records declarations; it does not apply transformations or
 establish that supplied measurements have the declared physical meaning.}
@@ -94,18 +109,27 @@ An S3 object of class \code{"song_model"} containing:
 \describe{
 \item{Y}{Embedding coordinates of coding vectors (\code{n_coding x d}).}
 \item{C}{Coding vectors (\code{n_coding x D}).}
-\item{E}{Directed adjacency matrix (\code{n_coding x n_coding}).}
-\item{E_s}{Symmetric adjacency matrix.}
+\item{E}{Directed adjacency matrix (\code{n_coding x n_coding}) of edge
+strengths, with a zero diagonal.}
+\item{E_s}{Symmetric adjacency matrix, \code{(E + t(E)) / 2}.}
+\item{adj}{Internal training state: \code{E} with a unit diagonal, used
+to continue training in \code{\link{update.song_model}}.}
+\item{E_q}{Internal training state: accumulated squared quantisation
+error per coding vector, which drives codebook growth.}
 \item{assignments}{Integer vector of length \code{n}: nearest CV index.}
 \item{embedding}{Embedding coordinates for all input points (\code{n x d}).}
 \item{parameters}{List of all hyperparameters used.}
+\item{n_epochs}{Number of epochs run in this call.}
+\item{converged}{Always \code{FALSE}: training runs for the requested
+number of epochs and has no early-stopping criterion.}
+\item{n_input}{Number of training observations.}
+\item{D}{Number of input features.}
 \item{feature_contract}{Versioned feature order, declared metadata and missing-value policy.}
 \item{lineage}{Projection version, parent identifier and reprojection policy.}
-\item{n_epochs}{Number of epochs actually run.}
 }
 }
 \description{
-Performs nonlinear dimensionality reduction using the Self-Organizing
+Performs non-linear dimensionality reduction using the Self-Organizing
 Nebulous Growths (SONG) algorithm. SONG builds a codebook of coding
 vectors connected by a topology-preserving graph, then maps the graph
 into a low-dimensional embedding space. Unlike t-SNE and UMAP, the
@@ -118,10 +142,21 @@ prediction and updates. An explicit manifest must be supplied again, unchanged,
 to predict or update a model trained with one. Missing/nonfinite measurements
 are rejected; no feature is silently reordered or imputed. Unnamed training
 data retains positional compatibility and cannot verify feature semantics.
-Legacy models without a contract also retain positional behavior.
+Legacy models without a contract also retain positional behaviour.
 Integer controls must be scalar, finite, whole numbers within R's integer
 range; fractional values are rejected rather than truncated. Numeric controls
 must be finite, and \code{lr_sigma} must be non-negative.
+
+With \code{dispersion = TRUE} the returned \code{embedding} is the UMAP-refined layout
+and \code{Y} holds, for each coding vector, the centroid of its assigned points in
+that layout, so that \code{\link[=predict.song_model]{predict.song_model()}} projects into the same
+coordinates. A coding vector without assigned points is placed at the
+edge-weighted mean of its occupied graph neighbours, or at the occupied
+coding vector nearest in input space when it has none. If the refinement
+fails, for example on very small inputs, a warning is issued and the raw
+SONG embedding is returned. \code{parameters$dispersion} records the request,
+not whether \pkg{uwot} was available. \code{\link[=update.song_model]{update.song_model()}} continues the
+core SONG training and does not repeat the refinement.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)

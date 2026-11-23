@@ -31,10 +31,7 @@ resource_files:
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/CTTIR/songR/actions/workflows/pkgdown.yaml/badge.svg)](https://cttir.github.io/songR/)
-[![CRAN status](https://www.r-pkg.org/badges/version/songR)](https://CRAN.R-project.org/package=songR)
 [![Codecov test coverage](https://codecov.io/gh/CTTIR/songR/branch/main/graph/badge.svg)](https://app.codecov.io/gh/CTTIR/songR?branch=main)
-[![CRAN downloads](https://cranlogs.r-pkg.org/badges/songR)](https://cran.r-project.org/package=songR)
-[![CRAN downloads total](https://cranlogs.r-pkg.org/badges/grand-total/songR)](https://cran.r-project.org/package=songR)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
@@ -63,11 +60,11 @@ This article reproduces key experiments from the SONG paper using the
 > Self-Organizing Nebulous Growths for Robust and Incremental Data
 > Visualization. *IEEE TNNLS*, 32(10), 4588-4602.
 
-All figures use the **viridis plasma** color scale. For full-scale
+All figures use the **viridis plasma** colour scale. For full-scale
 reproductions with large datasets, see the `tutorials/` folder in the
 repository.
 
-## Plasma Color Helpers
+## Plasma Colour Helpers
 
 ```{r helpers}
 # Standard scatter using plasma palette
@@ -92,7 +89,7 @@ from scratch.
 Here we demonstrate the principle on the bundled `songR_blobs` dataset
 (8 clusters, 20D), adding 2 clusters per step:
 
-```{r fig34-hetero, fig.width = 10, fig.height = 8}
+```{r fig34-hetero, fig.width = 10, fig.height = 8, fig.alt = "Grid of eight scatter plots in two rows. Top row: SONG embeddings updated incrementally as two clusters of the blobs data are added per step, shown with 2, 4, 6 and 8 clusters. Bottom row: SONG refitted from scratch at each of the four steps. Points are colored by cluster."}
 data(songR_blobs)
 X <- songR_blobs$data
 labs <- as.integer(songR_blobs$labels)
@@ -153,10 +150,10 @@ clusters are added, while SONG+Reinit recomputes the entire layout.
 ## Figure 5: Homogeneous Increments (Wong CyTOF)
 
 Homogeneous increments add more data of the same distribution. The paper
-uses Wong CyTOF data colored by CCR7 expression. Here we demonstrate
+uses Wong CyTOF data coloured by CCR7 expression. Here we demonstrate
 with blobs, adding random subsamples:
 
-```{r fig5-homogeneous, fig.width = 10, fig.height = 5}
+```{r fig5-homogeneous, fig.width = 10, fig.height = 5, fig.alt = "Grid of eight scatter plots in two rows for random subsamples of 400, 800, 1200 and 1600 points of the blobs data. Top row: SONG updated incrementally. Bottom row: SONG refitted from scratch for each sample size. Points are colored by cluster."}
 data(songR_blobs)
 set.seed(SEED)
 idx <- sample(nrow(songR_blobs$data))
@@ -197,7 +194,7 @@ for (s in seq_along(sizes)) {
 CDY measures how much existing points move when new data is added.
 Lower CDY = more stable embedding.
 
-```{r fig6-cdy, fig.width = 8, fig.height = 4}
+```{r fig6-cdy, fig.width = 8, fig.height = 4, fig.alt = "Line chart of the mean displacement of existing points (CDY) against the increment number, with one line for incremental SONG and one for SONG refitted from scratch."}
 data(songR_blobs)
 set.seed(SEED)
 idx <- sample(nrow(songR_blobs$data))
@@ -243,14 +240,15 @@ method_cols <- viridis::plasma(4, end = 0.92)
 plot(1:n_steps, song_cdy, type = "b", pch = 16, col = method_cols[1],
      ylim = c(0, max(c(song_cdy, reinit_cdy)) * 1.1),
      xlab = "Increment", ylab = "Mean CDY",
-     main = "CDY: Embedding Stability", bty = "n", lwd = 2)
+     main = "CDY: Embedding Stability", bty = "n", lwd = 2, xaxt = "n")
+axis(1, at = 1:n_steps)
 lines(1:n_steps, reinit_cdy, type = "b", pch = 17, col = method_cols[3], lwd = 2)
 legend("topright", c("SONG (incremental)", "SONG+Reinit"),
        col = method_cols[c(1, 3)], pch = c(16, 17), lwd = 2, bty = "n")
 ```
 
 **Key result**: SONG (incremental) displaces existing points far less
-than reinitialized methods. In the paper, t-SNE shows CDY 10-50x higher
+than reinitialised methods. In the paper, t-SNE shows CDY 10-50x higher
 than SONG.
 
 ## Figure 7 / Table IV: Noise Tolerance (Gaussian Blobs)
@@ -258,7 +256,7 @@ than SONG.
 The paper tests 32 configurations of Gaussian blobs (8 noise levels x 4
 cluster counts, 60D). SONG maintains cluster quality even at high noise.
 
-```{r fig7-noise, fig.width = 10, fig.height = 4}
+```{r fig7-noise, fig.width = 10, fig.height = 4, fig.alt = "Three scatter plots of SONG embeddings of simulated Gaussian blobs: 10 clusters with standard deviation 4, 10 clusters with standard deviation 16, and 20 clusters with standard deviation 12. Points are colored by cluster."}
 simulate_blobs <- function(k, noise_sd, d = 20, n_per = 100, seed = 42) {
   set.seed(seed)
   centers <- matrix(rnorm(k * d, sd = 30), ncol = d)
@@ -295,7 +293,7 @@ COIL-20 contains 20 objects photographed at 72 angles (360 degrees). The
 underlying topology is circular. SONG and UMAP preserve this; t-SNE
 distorts it into arches.
 
-```{r fig8-topology, fig.width = 10, fig.height = 4}
+```{r fig8-topology, fig.width = 10, fig.height = 4, fig.alt = "Three scatter plots of five simulated objects with circular topology, embedded with SONG, t-SNE and UMAP. Points are colored by object."}
 # Simulate 5 objects with circular topology
 set.seed(SEED)
 n_poses <- 72
@@ -365,7 +363,7 @@ if (requireNamespace("aricode", quietly = TRUE)) {
 
 ## Comparison: SONG vs t-SNE vs UMAP on Iris
 
-```{r iris-comparison, fig.width = 10, fig.height = 3.5}
+```{r iris-comparison, fig.width = 10, fig.height = 3.5, fig.alt = "Three scatter plots of the iris data embedded with SONG, t-SNE and UMAP. Points are colored by species."}
 X <- as.matrix(iris[, 1:4])
 labs <- iris$Species
 
@@ -429,7 +427,7 @@ answer:
 |-------|--------------|----------|
 | Deterministic kernels (distances, argmin, kernel `(a, b)`, scalars) | near bit-identical | $\le$ 7.6e-08 / exact (float32-vs-double floor) |
 | Core SONG embedding (`dispersion = FALSE`) — clustering (AMI) | statistically identical | nodisp 0.949 = 0.949 |
-| Default visualization (`dispersion = TRUE`) | songR uses a **stronger UMAP refinement**; matches or beats the reference's AMI | e.g. MNIST 0.62→0.71, on every benchmark dataset |
+| Default visualisation (`dispersion = TRUE`) | songR uses a **stronger UMAP refinement**; matches or beats the reference's AMI | e.g. MNIST 0.62→0.71, on every benchmark dataset |
 | Raw embedding coordinates (pre-dispersion) | same structure, different layout | blobs Procrustes $R^2 \approx 0.22$ |
 
 Bit-identity of the *embeddings* is neither achievable nor the goal: the
@@ -441,7 +439,7 @@ different absolute coordinates**. The figure below overlays the reference and
 songR embeddings (the latter Procrustes-aligned for comparison); the analysis
 is reproducible via `data-raw/reproduction/repro_procrustes.R`.
 
-```{r parity-overlay, echo = FALSE, out.width = "100%"}
+```{r parity-overlay, echo = FALSE, out.width = "100%", fig.alt = "Four scatter plots in two rows comparing the Python reference (left) with songR after Procrustes alignment (right). Top row: blobs data without dispersion, eight compact clusters in both, alignment R squared 0.22. Bottom row: MNIST with dispersion, ten digit classes forming similar groups in both, alignment R squared 0.73."}
 knitr::include_graphics("reference_parity_overlay.png")
 ```
 

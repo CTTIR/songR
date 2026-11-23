@@ -1,6 +1,8 @@
 #' Print a SONG Model
 #'
-#' Prints a concise summary of a \code{"song_model"} object.
+#' Prints a concise summary of a \code{"song_model"} object: the class in the
+#' header line, then the input size, the number of coding vectors and edges,
+#' the output dimensionality and the number of epochs.
 #'
 #' @param x A \code{"song_model"} object.
 #' @param ... Ignored.
@@ -18,9 +20,10 @@
 print.song_model <- function(x, ...) {
   n_coding <- nrow(x$C)
   n_edges <- sum(x$E_s[upper.tri(x$E_s)] > 0)
-  converge_str <- if (x$converged) "converged" else "max epochs"
+  # Models saved before the `converged` field existed report "max epochs".
+  converge_str <- if (isTRUE(x$converged)) "converged" else "max epochs"
 
-  cat("SONG model\n")
+  cat("<song_model> SONG model\n")
   cat("  Input:", x$n_input, "points in", x$D, "dimensions\n")
   cat("  Coding vectors:", n_coding, "\n")
   cat("  Edges:", n_edges, "\n")
@@ -29,10 +32,10 @@ print.song_model <- function(x, ...) {
   invisible(x)
 }
 
-#' Summarize a SONG Model
+#' Summarise a SONG Model
 #'
 #' Provides a detailed summary of a \code{"song_model"} object, including
-#' quantization error and edge statistics.
+#' quantisation error and edge statistics.
 #'
 #' @param object A \code{"song_model"} object.
 #' @param ... Ignored.
@@ -52,7 +55,7 @@ summary.song_model <- function(object, ...) {
   es_upper <- object$E_s[upper.tri(object$E_s)]
   edge_vals <- es_upper[es_upper > 0]
   n_edges <- length(edge_vals)
-  converge_str <- if (object$converged) "converged" else "max epochs"
+  converge_str <- if (isTRUE(object$converged)) "converged" else "max epochs"
 
   cat("SONG model summary\n")
   cat("==================\n")

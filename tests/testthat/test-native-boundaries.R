@@ -100,3 +100,45 @@ test_that("updated codebook colours use only labels for the current batch", {
   mapped <- resolve_color_by(updated, "graph", nrow(updated$C), missing_factor)
   expect_true(all(is.na(mapped)))
 })
+
+test_that("diverging training is reported as an R error with advice", {
+  x <- as.matrix(iris[, 1:4])
+  fit <- function(...) {
+    song(x, epochs = 5L, seed = 1L, verbose = FALSE, dispersion = FALSE, ...)
+  }
+  expect_error(fit(alpha = 50), "Training diverged", class = "song_error_diverged")
+  # There is no fixed threshold at 2: a moderate overshoot still trains, and
+  # its coding vectors stay near the data.
+  overshoot <- fit(alpha = 2)
+  expect_s3_class(overshoot, "song_model")
+  expect_lt(max(abs(overshoot$C)), 10 * max(abs(x)))
+  # Finite coding vectors far outside the data are rejected as well; this fit
+  # used to return coordinates of order 1e47.
+  expect_error(
+    fit(alpha = 5),
+    class = "song_error_diverged"
+  )
+  err <- expect_error(song(x * 1e200, epochs = 5L, seed = 1L, verbose = FALSE,
+                           dispersion = FALSE),
+                      class = "song_error_diverged")
+  expect_match(conditionMessage(err), "rescale the input features")
+  model <- fit()
+  original <- serialize(model, NULL)
+  expect_error(update(model, x, alpha = 1e6, epochs = 3L, verbose = FALSE, seed = 1L),
+               class = "song_error_diverged")
+  expect_identical(serialize(model, NULL), original)
+  # Other native failures keep their own message.
+  expect_error(.song_native(stop("unrelated failure")), "unrelated failure")
+  # A result with nonfinite coordinates is rejected even without a native error.
+  bad <- list(C = matrix(c(1, Inf), 1L), Y = matrix(0, 1L, 2L))
+  expect_error(.song_native(bad), class = "song_error_diverged")
+  ok <- list(C = matrix(1, 1L, 2L), Y = matrix(0, 1L, 2L))
+  expect_identical(.song_native(ok), ok)
+  expect_identical(.song_native(ok, scale = 1), ok)
+  # The scale check needs a positive finite scale.
+  far <- list(C = matrix(c(1, 5000), 1L), Y = matrix(0, 1L, 2L))
+  expect_error(.song_native(far, scale = 1), class = "song_error_diverged")
+  expect_identical(.song_native(far, scale = 10), far)
+  expect_identical(.song_native(far, scale = 0), far)
+  expect_identical(.song_native(far, scale = NA_real_), far)
+})
