@@ -495,7 +495,7 @@ sessionInfo()
 #> [13] fastmap_1.2.0      uwot_0.2.5         aricode_1.1.0      lattice_0.23-1    
 #> [17] ggplot2_4.0.4      R6_2.6.1           knitr_1.52         Rtsne_0.17        
 #> [21] desc_1.4.3         bslib_0.12.0       RColorBrewer_1.1-3 rlang_1.3.0       
-#> [25] cachem_1.1.0       xfun_0.62          fs_2.1.0           sass_0.5.0        
+#> [25] cachem_1.1.0       xfun_0.63          fs_2.1.0           sass_0.5.0        
 #> [29] S7_1.0.0           otel_0.3.0         cli_3.6.6          pkgdown_2.2.1     
 #> [33] digest_0.6.39      grid_4.6.2         irlba_2.4.1        lifecycle_1.0.5   
 #> [37] vctrs_0.7.3        evaluate_1.0.5     glue_1.8.1         farver_2.1.2      
