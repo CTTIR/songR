@@ -2,7 +2,11 @@
 
 Prints a concise summary of a `"song_model"` object: the class in the
 header line, then the input size, the number of coding vectors and
-edges, the output dimensionality and the number of epochs.
+edges, the output dimensionality and the number of epochs. Non-default
+dispersion settings, stored retention anchors and the outcome of a
+retention step of
+[`update.song_model()`](https://cttir.github.io/songR/reference/update.song_model.md)
+follow when present.
 
 ## Usage
 

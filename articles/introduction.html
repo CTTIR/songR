@@ -78,7 +78,7 @@
                         <h4 data-toc-skip class="author">Raban
 Heller</h4>
             
-            <h4 data-toc-skip class="date">2026-12-02</h4>
+            <h4 data-toc-skip class="date">2026-12-09</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/CTTIR/songR/blob/main/vignettes/introduction.Rmd" class="external-link"><code>vignettes/introduction.Rmd</code></a></small>
       <div class="d-none name"><code>introduction.Rmd</code></div>
@@ -232,9 +232,66 @@ much tighter and on a different scale than in the dispersed layout
 before the update, as the right panel shows.</p>
 </div>
 <div class="section level2">
+<h2 id="incremental-updates-and-layout-retention">Incremental updates and layout retention<a class="anchor" aria-label="anchor" href="#incremental-updates-and-layout-retention"></a>
+</h2>
+<p>Training on new data moves existing coding vectors, so an earlier
+part of the layout can shift, rotate or merge after an update.
+<code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> can optionally pull the previous part of the
+layout back towards where it was (<code>retention</code>), following the
+opt-in retention of the upstream SONG branch
+<code>UMAP_dispersion</code>:</p>
+<ul>
+<li>
+<code>"prototypes"</code> refines the previous coding vectors and
+their coordinates towards their old values (neighbourhood KL plus a
+position term, minimised with L-BFGS-B); no old data are needed.</li>
+<li>
+<code>"samples"</code> moves only the coordinates of the coding
+vectors nearest to anchor rows stored at the first fit
+(<code>song(retention_anchors = )</code>).</li>
+<li>
+<code>"restore"</code> resets the previous coding vectors and
+coordinates exactly and is the simplest control.</li>
+</ul>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">old_part</span> <span class="op">&lt;-</span> <span class="va">songR_blobs</span><span class="op">$</span><span class="va">data</span><span class="op">[</span><span class="va">idx1</span>, <span class="op">]</span></span>
+<span><span class="va">new_part</span> <span class="op">&lt;-</span> <span class="va">songR_blobs</span><span class="op">$</span><span class="va">data</span><span class="op">[</span><span class="va">idx2</span>, <span class="op">]</span></span>
+<span><span class="va">m_old</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/song.html">song</a></span><span class="op">(</span><span class="va">old_part</span>, seed <span class="op">=</span> <span class="fl">42</span>, epochs <span class="op">=</span> <span class="fl">15L</span>, dispersion <span class="op">=</span> <span class="cn">FALSE</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">m_none</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">m_old</span>, <span class="va">new_part</span>, epochs <span class="op">=</span> <span class="fl">10L</span>, seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">m_kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">m_old</span>, <span class="va">new_part</span>, epochs <span class="op">=</span> <span class="fl">10L</span>, seed <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                 retention <span class="op">=</span> <span class="st">"prototypes"</span><span class="op">)</span></span>
+<span><span class="va">cols_old</span> <span class="op">&lt;-</span> <span class="va">cluster_cols</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">$</span><span class="va">labels</span><span class="op">[</span><span class="va">idx1</span><span class="op">]</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"Before update"</span> <span class="op">=</span> <span class="va">m_old</span>, <span class="st">"No retention"</span> <span class="op">=</span> <span class="va">m_none</span>,</span>
+<span>               <span class="st">"Prototype retention"</span> <span class="op">=</span> <span class="va">m_kept</span><span class="op">)</span></span>
+<span><span class="va">coords</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">models</span>, <span class="va">predict</span>, newdata <span class="op">=</span> <span class="va">old_part</span><span class="op">)</span></span>
+<span><span class="va">lims</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="va">coords</span><span class="op">)</span>, <span class="fl">2</span>, <span class="va">range</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">title</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">models</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">coords</span><span class="op">[[</span><span class="va">title</span><span class="op">]</span><span class="op">]</span>, pch <span class="op">=</span> <span class="fl">16</span>, cex <span class="op">=</span> <span class="fl">0.5</span>, col <span class="op">=</span> <span class="va">cols_old</span>, main <span class="op">=</span> <span class="va">title</span>,</span>
+<span>       xlim <span class="op">=</span> <span class="va">lims</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span>, ylim <span class="op">=</span> <span class="va">lims</span><span class="op">[</span>, <span class="fl">2</span><span class="op">]</span>, xlab <span class="op">=</span> <span class="st">"SONG 1"</span>, ylab <span class="op">=</span> <span class="st">"SONG 2"</span>,</span>
+<span>       bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p><img src="introduction_files/figure-html/retention-1.png" class="r-plt" alt="Three scatter plots side by side, on shared axes, of the first half of the blobs data coloured by cluster: before the update, after an update without retention, and after an update with prototype retention. Without retention one cluster moves away from its earlier position; with prototype retention it stays close to it, while points that now map to new coding vectors still scatter." width="672"></p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">m_kept</span><span class="op">$</span><span class="va">retention_result</span><span class="op">$</span><span class="va">output</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"loss_before"</span>, <span class="st">"loss_after"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $loss_before</span></span>
+<span><span class="co">#&gt; [1] 0.004276011</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $loss_after</span></span>
+<span><span class="co">#&gt; [1] 0.0001606959</span></span></code></pre></div>
+<p>Retention acts on the coding vectors that existed before the update.
+Earlier observations that the update assigns to new coding vectors can
+still move, as in the right panel. Retention trades some fit to the new
+data for stability of the old layout, and it does not make earlier
+projections reusable: reproject old observations with
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> and the new model revision as before. The default
+<code>retention = "none"</code> leaves <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>
+unchanged.</p>
+</div>
+<div class="section level2">
 <h2 id="predicting-new-points">Predicting New Points<a class="anchor" aria-label="anchor" href="#predicting-new-points"></a>
 </h2>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Train on 90%, predict on 10%</span></span>
 <span><span class="va">train_idx</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">135</span></span>
 <span><span class="va">test_idx</span> <span class="op">&lt;-</span> <span class="fl">136</span><span class="op">:</span><span class="fl">150</span></span>
@@ -253,7 +310,7 @@ before the update, as the right panel shows.</p>
 <div class="section level2">
 <h2 id="comparison-song-vs-t-sne-vs-umap">Comparison: SONG vs t-SNE vs UMAP<a class="anchor" aria-label="anchor" href="#comparison-song-vs-t-sne-vs-umap"></a>
 </h2>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># SONG</span></span>
@@ -349,7 +406,7 @@ convergence.</td>
 <p>SONG retains a codebook of coding vectors connected by a
 topology-preserving graph. This is what enables incremental updates and
 fast projection.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/song.html">song</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">42</span>, epochs <span class="op">=</span> <span class="fl">15L</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">model</span><span class="op">)</span></span>
 <span><span class="co">#&gt; SONG model summary</span></span>
@@ -364,7 +421,8 @@ fast projection.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Parameters:</span></span>
 <span><span class="co">#&gt;   k = 3 | epsilon = 0.9 | spread_factor = 0.5 </span></span>
-<span><span class="co">#&gt;   a = 1.577 | b = 0.895 | alpha = 1</span></span>
+<span><span class="co">#&gt;   a = 1.577 | b = 0.895 | alpha = 1 </span></span>
+<span><span class="co">#&gt;   Dispersion: preset 'songR' (n_epochs = 200, learning_rate = 1, min_dist = 0.1, n_neighbors = 15)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">model</span>, type <span class="op">=</span> <span class="st">"graph"</span>, color_by <span class="op">=</span> <span class="va">iris</span><span class="op">$</span><span class="va">Species</span><span class="op">)</span></span></code></pre></div>
 <p><img src="introduction_files/figure-html/codebook-1.png" class="r-plt" alt="Plot of the SONG codebook graph for the iris data: coding vectors as points colored by the most frequent species of their assigned flowers, connected by gray edges of the learned topology." width="672"></p>
 </div>
@@ -372,7 +430,7 @@ fast projection.</p>
 <h2 id="interactive-comparison-app">Interactive Comparison App<a class="anchor" aria-label="anchor" href="#interactive-comparison-app"></a>
 </h2>
 <p>For interactive exploration, launch the Shiny comparison app:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/run_songR_app.html">run_songR_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>This opens a browser-based interface to compare SONG, t-SNE, and UMAP
 side-by-side on your own data.</p>
@@ -380,7 +438,7 @@ side-by-side on your own data.</p>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"songR"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; To cite the songR R package, use:</span></span>
 <span><span class="co">#&gt; </span></span>

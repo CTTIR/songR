@@ -119,6 +119,71 @@ updated layout is therefore the raw SONG layout of the update batch: its
 clusters are much tighter and on a different scale than in the dispersed
 layout before the update, as the right panel shows.
 
+## Incremental updates and layout retention
+
+Training on new data moves existing coding vectors, so an earlier part
+of the layout can shift, rotate or merge after an update.
+[`update()`](https://rdrr.io/r/stats/update.html) can optionally pull
+the previous part of the layout back towards where it was (`retention`),
+following the opt-in retention of the upstream SONG branch
+`UMAP_dispersion`:
+
+- `"prototypes"` refines the previous coding vectors and their
+  coordinates towards their old values (neighbourhood KL plus a position
+  term, minimised with L-BFGS-B); no old data are needed.
+- `"samples"` moves only the coordinates of the coding vectors nearest
+  to anchor rows stored at the first fit (`song(retention_anchors = )`).
+- `"restore"` resets the previous coding vectors and coordinates exactly
+  and is the simplest control.
+
+``` r
+
+old_part <- songR_blobs$data[idx1, ]
+new_part <- songR_blobs$data[idx2, ]
+m_old <- song(old_part, seed = 42, epochs = 15L, dispersion = FALSE, verbose = FALSE)
+m_none <- update(m_old, new_part, epochs = 10L, seed = 1, verbose = FALSE)
+m_kept <- update(m_old, new_part, epochs = 10L, seed = 1, verbose = FALSE,
+                 retention = "prototypes")
+cols_old <- cluster_cols[as.integer(songR_blobs$labels[idx1])]
+models <- list("Before update" = m_old, "No retention" = m_none,
+               "Prototype retention" = m_kept)
+coords <- lapply(models, predict, newdata = old_part)
+lims <- apply(do.call(rbind, coords), 2, range)
+par(mfrow = c(1, 3))
+for (title in names(models)) {
+  plot(coords[[title]], pch = 16, cex = 0.5, col = cols_old, main = title,
+       xlim = lims[, 1], ylim = lims[, 2], xlab = "SONG 1", ylab = "SONG 2",
+       bty = "n")
+}
+```
+
+![Three scatter plots side by side, on shared axes, of the first half of
+the blobs data coloured by cluster: before the update, after an update
+without retention, and after an update with prototype retention. Without
+retention one cluster moves away from its earlier position; with
+prototype retention it stays close to it, while points that now map to
+new coding vectors still
+scatter.](introduction_files/figure-html/retention-1.png)
+
+``` r
+
+m_kept$retention_result$output[c("loss_before", "loss_after")]
+#> $loss_before
+#> [1] 0.004276011
+#> 
+#> $loss_after
+#> [1] 0.0001606959
+```
+
+Retention acts on the coding vectors that existed before the update.
+Earlier observations that the update assigns to new coding vectors can
+still move, as in the right panel. Retention trades some fit to the new
+data for stability of the old layout, and it does not make earlier
+projections reusable: reproject old observations with
+[`predict()`](https://rdrr.io/r/stats/predict.html) and the new model
+revision as before. The default `retention = "none"` leaves
+[`update()`](https://rdrr.io/r/stats/update.html) unchanged.
+
 ## Predicting New Points
 
 ``` r
@@ -218,7 +283,8 @@ summary(model)
 #> 
 #> Parameters:
 #>   k = 3 | epsilon = 0.9 | spread_factor = 0.5 
-#>   a = 1.577 | b = 0.895 | alpha = 1
+#>   a = 1.577 | b = 0.895 | alpha = 1 
+#>   Dispersion: preset 'songR' (n_epochs = 200, learning_rate = 1, min_dist = 0.1, n_neighbors = 15)
 plot(model, type = "graph", color_by = iris$Species)
 ```
 

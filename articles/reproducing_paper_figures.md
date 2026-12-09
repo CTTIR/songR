@@ -448,6 +448,32 @@ without dispersion, eight compact clusters in both, alignment R squared
 similar groups in both, alignment R squared
 0.73.](reference_parity_overlay.png)
 
+### Two upstream reference states
+
+The upstream repository now has a second line of development, the branch
+`UMAP_dispersion` (validated here at commit 76c768d). Its core SONG
+kernels are unchanged from `master` (1ef8da5), which remains the
+reference for the tests above. songR adopts two of its additions as
+opt-in features, so the defaults and all results above are unchanged:
+
+- **Layout retention** for incremental updates, `update(retention = )`.
+  The retention objective, its temperature and gradient match the
+  upstream code to within 1e-8 on fixed inputs. In an incremental blobs
+  scenario (four classes, then four more; five seeds) prototype
+  retention keeps the old layout in both implementations (aligned
+  centroid drift below 0.005 of the layout’s spread, old-class 5-NN
+  accuracy 1.0). Without retention, songR’s update moves old points less
+  than the reference’s, which grows more new coding vectors; the
+  neighbourhood overlap of these baseline modes falls outside its
+  pre-registered band.
+- **Dispersion presets**, `song(dispersion_control = "reference")` and
+  `"umap_dispersion"`, which reproduce the gentle upstream refinement
+  settings next to songR’s stronger default.
+
+The adoption decision for every upstream commit, the deviations and the
+measured numbers are listed in the [reference-parity
+summary](https://github.com/CTTIR/songR/blob/main/tests/testthat/fixtures/reference/PARITY.md).
+
 ## Citation
 
 ``` r
@@ -491,12 +517,12 @@ sessionInfo()
 #> loaded via a namespace (and not attached):
 #>  [1] Matrix_1.7-6       gtable_0.3.6       jsonlite_2.0.0     compiler_4.6.2    
 #>  [5] Rcpp_1.1.2         FNN_1.1.4.1        gridExtra_2.3.1    jquerylib_0.1.4   
-#>  [9] systemfonts_1.3.4  scales_1.4.0       textshaping_1.1.0  yaml_2.3.12       
+#>  [9] systemfonts_1.3.5  scales_1.4.0       textshaping_1.1.0  yaml_2.3.12       
 #> [13] fastmap_1.2.0      uwot_0.2.5         aricode_1.1.0      lattice_0.23-1    
-#> [17] ggplot2_4.0.4      R6_2.6.1           knitr_1.52         Rtsne_0.17        
+#> [17] ggplot2_4.0.5      R6_2.6.1           knitr_1.52         Rtsne_0.17        
 #> [21] desc_1.4.3         bslib_0.12.0       RColorBrewer_1.1-3 rlang_1.3.0       
 #> [25] cachem_1.1.0       xfun_0.63          fs_2.1.0           sass_0.5.0        
-#> [29] S7_1.0.0           otel_0.3.0         cli_3.6.6          pkgdown_2.2.1     
+#> [29] S7_1.0.1           otel_0.3.0         cli_3.6.6          pkgdown_2.2.1     
 #> [33] digest_0.6.39      grid_4.6.2         irlba_2.4.1        lifecycle_1.0.5   
 #> [37] vctrs_0.7.3        evaluate_1.0.5     glue_1.8.1         farver_2.1.2      
 #> [41] ragg_1.5.2         rmarkdown_2.32     tools_4.6.2        htmltools_0.5.9

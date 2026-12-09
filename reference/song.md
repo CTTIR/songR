@@ -28,7 +28,9 @@ song(
   dispersion = TRUE,
   seed = NULL,
   verbose = TRUE,
-  feature_manifest = NULL
+  feature_manifest = NULL,
+  dispersion_control = NULL,
+  retention_anchors = 0L
 )
 ```
 
@@ -148,6 +150,28 @@ song(
   declarations; it does not apply transformations or establish that
   supplied measurements have the declared physical meaning.
 
+- dispersion_control:
+
+  Settings of the UMAP refinement used when `dispersion = TRUE`: `NULL`
+  (default) for the songR settings (`n_epochs = 200`,
+  `learning_rate = 1`, `min_dist = 0.1`, `n_neighbors = 15`), a named
+  list overriding any of these four values, or the name of a preset:
+  `"songR"` (the default), `"reference"` (the values of the upstream
+  branch `master`: 11, 0.01, 0.001, 15) or `"umap_dispersion"` (the
+  upstream branch `UMAP_dispersion` at commit 76c768d: 11, 0.01, 0.1,
+  15). The presets set these values only; the initialisation stays the
+  winsorised SONG layout described in Details.
+
+- retention_anchors:
+
+  Integer. Number of training rows to store as anchors for
+  `update(retention = "samples")` (default 0: none). With a positive
+  value, `min(retention_anchors, nrow(X))` rows are drawn at random
+  after training and stored, with the coordinates
+  [`predict.song_model()`](https://cttir.github.io/songR/reference/predict.song_model.md)
+  gives them, in `retention_anchors` of the returned model. The model
+  then contains raw training rows. Must be 0 or at least 2.
+
 ## Value
 
 An S3 object of class `"song_model"` containing:
@@ -217,6 +241,11 @@ An S3 object of class `"song_model"` containing:
 
   Projection version, parent identifier and reprojection policy.
 
+- retention_anchors:
+
+  Only with `retention_anchors > 0`: a list with the anchor rows `X`,
+  their coordinates `Y` and their row numbers `rows`.
+
 ## Details
 
 Named training columns are bound in exact order and must also be named
@@ -244,6 +273,26 @@ available.
 [`update.song_model()`](https://cttir.github.io/songR/reference/update.song_model.md)
 continues the core SONG training and does not repeat the refinement.
 
+The default refinement (200 epochs, learning rate 1, `min_dist` 0.1) is
+stronger than in the Python reference: songR's raw layout is more
+collapsed on hard, multi-class data, and the stronger refinement raised
+AMI on every benchmark dataset. `dispersion_control` exposes these
+values; the presets `"reference"` and `"umap_dispersion"` use the
+gentler upstream values. `parameters$dispersion_control` records the
+resolved settings.
+
+songR trains on the features as given. The upstream Python
+implementation projects inputs with more than 50 columns to 50 principal
+components; doing this before `song()`, for example with
+`prcomp(X, rank. = 50)`, was three to four times faster with equal or
+better cluster quality on MNIST, Fashion-MNIST and COIL-20 in the
+package benchmarks. Apply the same projection
+([`predict()`](https://rdrr.io/r/stats/predict.html) of the `prcomp`
+object) to data passed to
+[`predict.song_model()`](https://cttir.github.io/songR/reference/predict.song_model.md)
+and
+[`update.song_model()`](https://cttir.github.io/songR/reference/update.song_model.md).
+
 ## References
 
 Senanayake, D. A., Wang, W., Naik, S. H., & Halgamuge, S. (2021).
@@ -251,6 +300,11 @@ Self-Organizing Nebulous Growths for Robust and Incremental Data
 Visualization. *IEEE Transactions on Neural Networks and Learning
 Systems*, 32(10), 4588–4602.
 [doi:10.1109/TNNLS.2020.3023941](https://doi.org/10.1109/TNNLS.2020.3023941)
+
+Upstream Python implementation (BSD-3-Clause): SONG, branch `master` at
+commit 1ef8da5 and branch `UMAP_dispersion` at commit 76c768d,
+<https://github.com/damithsenanayake/SONG>. The dispersion presets
+follow `song/song.py` of these commits.
 
 ## See also
 

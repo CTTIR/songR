@@ -86,7 +86,9 @@ resulting model supports incremental updates with new data via
 <span>  dispersion <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  feature_manifest <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  feature_manifest <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  dispersion_control <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  retention_anchors <span class="op">=</span> <span class="fl">0L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -207,6 +209,26 @@ a versioned reference identifier; use <code>"identity"</code>/<code>"none"</code
 The manifest records declarations; it does not apply transformations or
 establish that supplied measurements have the declared physical meaning.</p></dd>
 
+
+<dt id="arg-dispersion-control">dispersion_control<a class="anchor" aria-label="anchor" href="#arg-dispersion-control"></a></dt>
+<dd><p>Settings of the UMAP refinement used when
+<code>dispersion = TRUE</code>: <code>NULL</code> (default) for the songR settings (<code>n_epochs = 200</code>, <code>learning_rate = 1</code>, <code>min_dist = 0.1</code>, <code>n_neighbors = 15</code>), a named
+list overriding any of these four values, or the name of a preset:
+<code>"songR"</code> (the default), <code>"reference"</code> (the values of the upstream branch
+<code>master</code>: 11, 0.01, 0.001, 15) or <code>"umap_dispersion"</code> (the upstream branch
+<code>UMAP_dispersion</code> at commit 76c768d: 11, 0.01, 0.1, 15). The presets set
+these values only; the initialisation stays the winsorised SONG layout
+described in Details.</p></dd>
+
+
+<dt id="arg-retention-anchors">retention_anchors<a class="anchor" aria-label="anchor" href="#arg-retention-anchors"></a></dt>
+<dd><p>Integer. Number of training rows to store as
+anchors for <code>update(retention = "samples")</code> (default 0: none). With a
+positive value, <code>min(retention_anchors, nrow(X))</code> rows are drawn at random
+after training and stored, with the coordinates <code><a href="predict.song_model.html">predict.song_model()</a></code>
+gives them, in <code>retention_anchors</code> of the returned model. The model then
+contains raw training rows. Must be 0 or at least 2.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -259,6 +281,10 @@ number of epochs and has no early-stopping criterion.</p></dd>
 <dt>lineage</dt>
 <dd><p>Projection version, parent identifier and reprojection policy.</p></dd>
 
+<dt>retention_anchors</dt>
+<dd><p>Only with <code>retention_anchors &gt; 0</code>: a list with the
+anchor rows <code>X</code>, their coordinates <code>Y</code> and their row numbers <code>rows</code>.</p></dd>
+
 
 </dl></div>
     <div class="section level2">
@@ -282,6 +308,19 @@ fails, for example on very small inputs, a warning is issued and the raw
 SONG embedding is returned. <code>parameters$dispersion</code> records the request,
 not whether <span class="pkg">uwot</span> was available. <code><a href="update.song_model.html">update.song_model()</a></code> continues the
 core SONG training and does not repeat the refinement.</p>
+<p>The default refinement (200 epochs, learning rate 1, <code>min_dist</code> 0.1) is
+stronger than in the Python reference: songR's raw layout is more
+collapsed on hard, multi-class data, and the stronger refinement raised
+AMI on every benchmark dataset. <code>dispersion_control</code> exposes these values;
+the presets <code>"reference"</code> and <code>"umap_dispersion"</code> use the gentler upstream
+values. <code>parameters$dispersion_control</code> records the resolved settings.</p>
+<p>songR trains on the features as given. The upstream Python implementation
+projects inputs with more than 50 columns to 50 principal components; doing
+this before <code>song()</code>, for example with <code>prcomp(X, rank. = 50)</code>, was three
+to four times faster with equal or better cluster quality on MNIST,
+Fashion-MNIST and COIL-20 in the package benchmarks. Apply the same
+projection (<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> of the <code>prcomp</code> object) to data passed to
+<code><a href="predict.song_model.html">predict.song_model()</a></code> and <code><a href="update.song_model.html">update.song_model()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -289,6 +328,10 @@ core SONG training and does not repeat the refinement.</p>
 Self-Organizing Nebulous Growths for Robust and Incremental Data
 Visualization. <em>IEEE Transactions on Neural Networks and Learning
 Systems</em>, 32(10), 4588–4602. <a href="https://doi.org/10.1109/TNNLS.2020.3023941" class="external-link">doi:10.1109/TNNLS.2020.3023941</a></p>
+<p>Upstream Python implementation (BSD-3-Clause): SONG, branch <code>master</code> at
+commit 1ef8da5 and branch <code>UMAP_dispersion</code> at commit 76c768d,
+<a href="https://github.com/damithsenanayake/SONG" class="external-link">https://github.com/damithsenanayake/SONG</a>. The dispersion presets
+follow <code>song/song.py</code> of these commits.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

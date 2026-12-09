@@ -1,5 +1,58 @@
 # Changelog
 
+## songR (development version)
+
+Opt-in features from the upstream SONG branch `UMAP_dispersion` (commit
+76c768d). Defaults are unchanged: for the same seed, models fitted,
+updated and projected with default arguments are bit-identical to songR
+1.0.0.
+
+### Layout retention for incremental updates
+
+- [`update()`](https://rdrr.io/r/stats/update.html) gains
+  `retention = c("none", "prototypes", "samples", "restore")` and
+  `retention_control = list(kl_weight, position_weight, maxiter)`. After
+  the update, `"prototypes"` refines the previous coding vectors and
+  their coordinates towards their old values by minimising a
+  neighbourhood KL plus a Gaussian position KL with L-BFGS-B;
+  `"samples"` moves only the coordinates of the coding vectors nearest
+  to stored anchor rows; `"restore"` resets the previous coding vectors
+  and coordinates exactly (the control condition). The default `"none"`
+  is the update as before. Diagnostics are returned in
+  `retention_result`.
+- [`song()`](https://cttir.github.io/songR/reference/song.md) gains
+  `retention_anchors` (default 0) to store anchor rows for
+  `retention = "samples"`. Such models contain raw training rows.
+- [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) report stored
+  anchors and the outcome of a retention step.
+
+### Dispersion settings
+
+- [`song()`](https://cttir.github.io/songR/reference/song.md) gains
+  `dispersion_control`: `NULL` (the songR settings, unchanged), a list
+  overriding `n_epochs`, `learning_rate`, `min_dist` or `n_neighbors` of
+  the UMAP refinement, or a preset: `"reference"` (upstream `master`) or
+  `"umap_dispersion"` (upstream `UMAP_dispersion`, 76c768d).
+  `parameters$dispersion_control` records the resolved settings;
+  [`summary()`](https://rdrr.io/r/base/summary.html) shows them.
+
+### Performance
+
+- The nearest-coding-vector search used by
+  [`predict()`](https://rdrr.io/r/stats/predict.html), by the final
+  assignments and by the training loop selects the nearest coding
+  vectors without a full sort and falls back to the full sort on ties,
+  so results are identical by construction.
+
+### Tests and documentation
+
+- New golden fixtures for the upstream branch state 76c768d (retention
+  objective, temperature, gradient, retention metrics) and a
+  pre-registered incremental retention scenario; regression tests for
+  fractional distances and for small inputs. `PARITY.md` lists both
+  reference states.
+
 ## songR 1.0.0
 
 First stable release and first CRAN submission.

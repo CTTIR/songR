@@ -1,7 +1,8 @@
 # Summarise a SONG Model
 
 Provides a detailed summary of a `"song_model"` object, including
-quantisation error and edge statistics.
+quantisation error and edge statistics, the dispersion settings and,
+when present, retention anchors and the outcome of a retention step.
 
 ## Usage
 
@@ -56,4 +57,5 @@ summary(model)
 #> Parameters:
 #>   k = 3 | epsilon = 0.9 | spread_factor = 0.5 
 #>   a = 1.577 | b = 0.895 | alpha = 1 
+#>   Dispersion: preset 'songR' (n_epochs = 200, learning_rate = 1, min_dist = 0.1, n_neighbors = 15) 
 ```

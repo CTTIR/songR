@@ -47,6 +47,32 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="songr-development-version">songR (development version)<a class="anchor" aria-label="anchor" href="#songr-development-version"></a></h2>
+<p>Opt-in features from the upstream SONG branch <code>UMAP_dispersion</code> (commit 76c768d). Defaults are unchanged: for the same seed, models fitted, updated and projected with default arguments are bit-identical to songR 1.0.0.</p>
+<div class="section level3">
+<h3 id="layout-retention-for-incremental-updates-development-version">Layout retention for incremental updates<a class="anchor" aria-label="anchor" href="#layout-retention-for-incremental-updates-development-version"></a></h3>
+<ul><li>
+<code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> gains <code>retention = c("none", "prototypes", "samples", "restore")</code> and <code>retention_control = list(kl_weight, position_weight, maxiter)</code>. After the update, <code>"prototypes"</code> refines the previous coding vectors and their coordinates towards their old values by minimising a neighbourhood KL plus a Gaussian position KL with L-BFGS-B; <code>"samples"</code> moves only the coordinates of the coding vectors nearest to stored anchor rows; <code>"restore"</code> resets the previous coding vectors and coordinates exactly (the control condition). The default <code>"none"</code> is the update as before. Diagnostics are returned in <code>retention_result</code>.</li>
+<li>
+<code><a href="../reference/song.html">song()</a></code> gains <code>retention_anchors</code> (default 0) to store anchor rows for <code>retention = "samples"</code>. Such models contain raw training rows.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> report stored anchors and the outcome of a retention step.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="dispersion-settings-development-version">Dispersion settings<a class="anchor" aria-label="anchor" href="#dispersion-settings-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/song.html">song()</a></code> gains <code>dispersion_control</code>: <code>NULL</code> (the songR settings, unchanged), a list overriding <code>n_epochs</code>, <code>learning_rate</code>, <code>min_dist</code> or <code>n_neighbors</code> of the UMAP refinement, or a preset: <code>"reference"</code> (upstream <code>master</code>) or <code>"umap_dispersion"</code> (upstream <code>UMAP_dispersion</code>, 76c768d). <code>parameters$dispersion_control</code> records the resolved settings; <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> shows them.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="performance-development-version">Performance<a class="anchor" aria-label="anchor" href="#performance-development-version"></a></h3>
+<ul><li>The nearest-coding-vector search used by <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, by the final assignments and by the training loop selects the nearest coding vectors without a full sort and falls back to the full sort on ties, so results are identical by construction.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="tests-and-documentation-development-version">Tests and documentation<a class="anchor" aria-label="anchor" href="#tests-and-documentation-development-version"></a></h3>
+<ul><li>New golden fixtures for the upstream branch state 76c768d (retention objective, temperature, gradient, retention metrics) and a pre-registered incremental retention scenario; regression tests for fractional distances and for small inputs. <code>PARITY.md</code> lists both reference states.</li>
+</ul></div>
+</div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.0" id="songr-100">songR 1.0.0<a class="anchor" aria-label="anchor" href="#songr-100"></a></h2>
 <p>First stable release and first CRAN submission.</p>
 <div class="section level3">

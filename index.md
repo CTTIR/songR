@@ -46,9 +46,11 @@ golden-fixture parity tests. The honest, layer-by-layer picture:
   Fashion-MNIST, COIL-20, Samusik, Wong), while staying competitive with
   t-SNE and UMAP.
 
-Bit-identical embeddings are neither targeted nor achievable (the
-reference is `float32` + numba `fastmath` + two PRNG streams). See the
-[reference-parity
+Parity covers two upstream states: the `master` branch (1ef8da5) and the
+`UMAP_dispersion` branch (76c768d), whose layout retention songR adopts
+as an opt-in feature. Bit-identical embeddings are neither targeted nor
+achievable (the reference is `float32` + numba `fastmath` + two PRNG
+streams). See the [reference-parity
 summary](https://github.com/CTTIR/songR/blob/main/tests/testthat/fixtures/reference/PARITY.md)
 and the parity tests (`tests/testthat/test-reference-parity.R`) for the
 evidence.
@@ -111,6 +113,21 @@ new batch only; `model$n_input` is the cumulative number of training
 observations. Plot colours for batch observations must follow the
 current batch, or supply one colour per prototype for a codebook plot.
 Save the model and its lineage with each exported projection.
+
+To keep the earlier part of the layout in place,
+[`update()`](https://rdrr.io/r/stats/update.html) offers opt-in layout
+retention, adapted from the upstream SONG branch `UMAP_dispersion`:
+
+``` r
+
+model <- update(model, batch3, epochs = 20L, retention = "prototypes")
+model$retention_result   # losses, optimiser diagnostics
+```
+
+`"prototypes"` refines the previous coding vectors towards their old
+positions, `"samples"` uses anchor rows stored with
+`song(retention_anchors = 256L)`, and `"restore"` resets them exactly.
+The default, `retention = "none"`, leaves updates unchanged.
 
 ### Parametric Projection
 
@@ -215,14 +232,15 @@ source("tutorials/01_prepare_data.R")
 
 ## Key Parameters
 
-| Parameter       | Default | Effect                                         |
-|-----------------|---------|------------------------------------------------|
-| `epochs`        | 50      | More = better convergence, slower              |
-| `epsilon`       | 0.9     | Edge decay rate (0–1); lower = sparser graph   |
-| `spread_factor` | 0.5     | Growth threshold; higher = more coding vectors |
-| `k`             | 3       | Neighbourhood size for graph construction      |
-| `dispersion`    | TRUE    | UMAP refinement step for visual quality        |
-| `alpha`         | 1.0     | Initial learning rate                          |
+| Parameter | Default | Effect |
+|----|----|----|
+| `epochs` | 50 | More = better convergence, slower |
+| `epsilon` | 0.9 | Edge decay rate (0–1); lower = sparser graph |
+| `spread_factor` | 0.5 | Growth threshold; higher = more coding vectors |
+| `k` | 3 | Neighbourhood size for graph construction |
+| `dispersion` | TRUE | UMAP refinement step for visual quality |
+| `dispersion_control` | NULL | Refinement settings or a preset (`"reference"`, `"umap_dispersion"`) |
+| `alpha` | 1.0 | Initial learning rate |
 
 ## Acknowledgements
 

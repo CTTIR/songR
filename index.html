@@ -133,7 +133,7 @@
 <li>
 <strong>The default visualisation</strong> (<code>dispersion = TRUE</code>) uses a <strong>stronger UMAP refinement</strong> than the reference’s gentle one. songR’s raw embedding is more collapsed on hard, multi-class data, so the stronger refinement is needed to use the full plane — and it <strong>matches or beats the reference’s AMI on every benchmarked dataset</strong> (MNIST, Fashion-MNIST, COIL-20, Samusik, Wong), while staying competitive with t-SNE and UMAP.</li>
 </ul>
-<p>Bit-identical embeddings are neither targeted nor achievable (the reference is <code>float32</code> + numba <code>fastmath</code> + two PRNG streams). See the <a href="https://github.com/CTTIR/songR/blob/main/tests/testthat/fixtures/reference/PARITY.md" class="external-link">reference-parity summary</a> and the parity tests (<code>tests/testthat/test-reference-parity.R</code>) for the evidence.</p>
+<p>Parity covers two upstream states: the <code>master</code> branch (1ef8da5) and the <code>UMAP_dispersion</code> branch (76c768d), whose layout retention songR adopts as an opt-in feature. Bit-identical embeddings are neither targeted nor achievable (the reference is <code>float32</code> + numba <code>fastmath</code> + two PRNG streams). See the <a href="https://github.com/CTTIR/songR/blob/main/tests/testthat/fixtures/reference/PARITY.md" class="external-link">reference-parity summary</a> and the parity tests (<code>tests/testthat/test-reference-parity.R</code>) for the evidence.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
@@ -182,19 +182,24 @@
 <span><span class="co"># Get embedding for ALL points</span></span>
 <span><span class="va">emb</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">model</span>, newdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">batch1</span>, <span class="va">batch2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>After an update, <code>model$embedding</code> and <code>model$assignments</code> describe the new batch only; <code>model$n_input</code> is the cumulative number of training observations. Plot colours for batch observations must follow the current batch, or supply one colour per prototype for a codebook plot. Save the model and its lineage with each exported projection.</p>
+<p>To keep the earlier part of the layout in place, <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> offers opt-in layout retention, adapted from the upstream SONG branch <code>UMAP_dispersion</code>:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">model</span>, <span class="va">batch3</span>, epochs <span class="op">=</span> <span class="fl">20L</span>, retention <span class="op">=</span> <span class="st">"prototypes"</span><span class="op">)</span></span>
+<span><span class="va">model</span><span class="op">$</span><span class="va">retention_result</span>   <span class="co"># losses, optimiser diagnostics</span></span></code></pre></div>
+<p><code>"prototypes"</code> refines the previous coding vectors towards their old positions, <code>"samples"</code> uses anchor rows stored with <code>song(retention_anchors = 256L)</code>, and <code>"restore"</code> resets them exactly. The default, <code>retention = "none"</code>, leaves updates unchanged.</p>
 </div>
 <div class="section level3">
 <h3 id="parametric-projection">Parametric Projection<a class="anchor" aria-label="anchor" href="#parametric-projection"></a>
 </h3>
 <p>Once trained, a SONG model can project unseen data without retraining:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">new_coords</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">model</span>, newdata <span class="op">=</span> <span class="va">held_out_data</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="bundled-dataset">Bundled Dataset<a class="anchor" aria-label="anchor" href="#bundled-dataset"></a>
 </h3>
 <p>songR ships with <code>songR_blobs</code>, a synthetic 8-cluster dataset in 20 dimensions for quick benchmarking:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">)</span></span>
 <span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/song.html">song</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">$</span><span class="va">data</span>, epochs <span class="op">=</span> <span class="fl">15L</span>, seed <span class="op">=</span> <span class="fl">42</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">model</span>, color_by <span class="op">=</span> <span class="va">songR_blobs</span><span class="op">$</span><span class="va">labels</span><span class="op">)</span></span></code></pre></div>
@@ -203,7 +208,7 @@
 <h3 id="interactive-comparison-app">Interactive Comparison App<a class="anchor" aria-label="anchor" href="#interactive-comparison-app"></a>
 </h3>
 <p>Launch a Shiny app comparing SONG, t-SNE, and UMAP side-by-side with dark mode support:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/run_songR_app.html">run_songR_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>The app runs on the built-in example data or an uploaded CSV file, exposes the main SONG, t-SNE and UMAP hyperparameters, and shows the fitted codebook graph and model summary. Incremental updates, projection and export are done in code with <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> and <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code>.</p>
 </div>
@@ -321,7 +326,7 @@
 </tbody>
 </table>
 <p>Run all tutorials:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="st">"tutorials/00_install_dependencies.R"</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="st">"tutorials/01_prepare_data.R"</span><span class="op">)</span></span>
 <span><span class="co"># Then source any tutorial script</span></span></code></pre></div>
@@ -368,6 +373,11 @@
 <td>UMAP refinement step for visual quality</td>
 </tr>
 <tr>
+<td><code>dispersion_control</code></td>
+<td>NULL</td>
+<td>Refinement settings or a preset (<code>"reference"</code>, <code>"umap_dispersion"</code>)</td>
+</tr>
+<tr>
 <td><code>alpha</code></td>
 <td>1.0</td>
 <td>Initial learning rate</td>
@@ -392,7 +402,7 @@
 <blockquote>
 <p>Senanayake, D. A., Wang, W., Naik, S. H., &amp; Halgamuge, S. (2021). Self-Organizing Nebulous Growths for Robust and Incremental Data Visualization. <em>IEEE Transactions on Neural Networks and Learning Systems</em>, 32(10), 4588-4602. <a href="https://doi.org/10.1109/TNNLS.2020.3023941" class="external-link">doi:10.1109/TNNLS.2020.3023941</a></p>
 </blockquote>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"songR"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">

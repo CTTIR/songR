@@ -71,7 +71,9 @@ object is unchanged; use <code><a href="predict.song_model.html">predict.song_mo
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  <span class="va">...</span>,</span>
 <span>  feature_manifest <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  retention <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"prototypes"</span>, <span class="st">"samples"</span>, <span class="st">"restore"</span><span class="op">)</span>,</span>
+<span>  retention_control <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -116,12 +118,30 @@ existing random-stream behaviour; the original fit seed is not reused. A
 non-<code>NULL</code> seed is passed to <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> and resets the session's random
 number stream.</p></dd>
 
+
+<dt id="arg-retention">retention<a class="anchor" aria-label="anchor" href="#arg-retention"></a></dt>
+<dd><p>Layout retention after the update, one of <code>"none"</code>
+(default: the update as before), <code>"prototypes"</code>, <code>"samples"</code> or
+<code>"restore"</code>. See "Layout retention".</p></dd>
+
+
+<dt id="arg-retention-control">retention_control<a class="anchor" aria-label="anchor" href="#arg-retention-control"></a></dt>
+<dd><p><code>NULL</code> or a list with any of <code>kl_weight</code> (default
+1), <code>position_weight</code> (default 1) and <code>maxiter</code> (default 30), used by
+<code>retention = "prototypes"</code> and <code>"samples"</code>. The weights must be
+non-negative and not both zero; <code>maxiter</code> is the iteration limit of the
+L-BFGS-B optimisation.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An updated <code>"song_model"</code> object with grown codebook
 incorporating the new data. <code>embedding</code> and <code>assignments</code> describe only
-<code>X_new</code>; <code>n_input</code> counts all training rows across updates.</p>
+<code>X_new</code>; <code>n_input</code> counts all training rows across updates. With a
+retention mode other than <code>"none"</code>, <code>retention_result</code> holds the
+diagnostics of the retention step (losses before and after, optimiser
+evaluations and convergence code, temperature, number of protected or
+affected coding vectors) and <code>parameters$retention</code> the mode.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -142,11 +162,60 @@ does not repeat the UMAP dispersion step of <code><a href="song.html">song()</a>
 coordinates are those of the continued training.</p>
     </div>
     <div class="section level2">
+    <h2 id="layout-retention">Layout retention<a class="anchor" aria-label="anchor" href="#layout-retention"></a></h2>
+
+
+<p>Training on new data moves existing coding vectors and their coordinates,
+so earlier observations can change place after an update. The optional
+retention modes follow the opt-in retention of the upstream branch
+<code>UMAP_dispersion</code> (commits 26b20b7 and 76c768d) and act after the update:</p><dl><dt><code>"prototypes"</code></dt>
+<dd><p>The coding vectors and coordinates of the model
+before the update are refined towards their previous values, in the
+input space and in the embedding, by minimising
+<code>kl_weight * KL + position_weight * position KL</code> with L-BFGS-B. KL is
+the mean Kullback-Leibler divergence between the old and new
+neighbourhood distributions (softmax of negative squared distances at
+a fixed temperature, the median positive squared distance of the old
+layout); position KL is the KL between isotropic Gaussians at the old
+and new positions, a scaled squared displacement. No old input rows
+are needed. songR never reuses coding-vector slots, so the old coding
+vectors keep their indices.</p></dd>
+
+<dt><code>"samples"</code></dt>
+<dd><p>Uses the anchor rows stored by
+<code>song(retention_anchors = )</code>: each anchor is mapped to its nearest
+coding vector after the update, and only the coordinates of those
+coding vectors are moved so that the anchors' layout stays close to
+their layout after the first fit. Coding vectors are not changed. The
+anchors are kept unchanged through later updates.</p></dd>
+
+<dt><code>"restore"</code></dt>
+<dd><p>Sets the coding vectors and coordinates of the model
+before the update back to their previous values exactly; new coding
+vectors keep their trained values. Upstream reports that this exact
+restoration retains old structure as well as the position KL at lower
+cost, so it serves as the control condition.</p></dd>
+
+
+</dl><p>After a retention step, <code>assignments</code> and <code>embedding</code> of <code>X_new</code> are
+recomputed with the retained codebook, so they agree with <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>.
+Retention trades some fit to the new data for stability of the old layout;
+it does not make earlier projections reusable without reprojection. The
+dense KL is quadratic in the number of old coding vectors (or anchors).</p>
+    </div>
+    <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Senanayake, D. A., Wang, W., Naik, S. H., &amp; Halgamuge, S. (2021).
 Self-Organizing Nebulous Growths for Robust and Incremental Data
 Visualization. <em>IEEE Transactions on Neural Networks and Learning
 Systems</em>, 32(10), 4588–4602. <a href="https://doi.org/10.1109/TNNLS.2020.3023941" class="external-link">doi:10.1109/TNNLS.2020.3023941</a></p>
+<p>Upstream Python implementation (BSD-3-Clause): SONG, branch
+<code>UMAP_dispersion</code> at commit 76c768d (files <code>song/retention.py</code> and
+<code>song/song.py</code>), <a href="https://github.com/damithsenanayake/SONG" class="external-link">https://github.com/damithsenanayake/SONG</a>.</p>
+<p>SONG as an initialization for UMAP: a preliminary MNIST study. Preprint
+draft, unpublished and not peer reviewed (revised 24 October 2026; author
+list not yet confirmed), file <code>preprint/SONG_initialized_UMAP.md</code> of the
+upstream branch <code>UMAP_dispersion</code> at commit 76c768d, sections 4.2 to 4.4.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -168,6 +237,14 @@ Systems</em>, 32(10), 4588–4602. <a href="https://doi.org/10.1109/TNNLS.2020.3
 <span class="r-out co"><span class="r-pr">#&gt;</span> Update Epoch 3/5 | CVs: 32 | QE: 0.3603 | so_lr: 0.4493</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Update Epoch 4/5 | CVs: 32 | QE: 0.3495 | so_lr: 0.1653</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Update Epoch 5/5 | CVs: 32 | QE: 0.3294 | so_lr: 0.0408</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Keep the old part of the layout in place</span></span></span>
+<span class="r-in"><span><span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="song.html">song</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">100</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span>, epochs <span class="op">=</span> <span class="fl">5L</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span></span>
+<span class="r-in"><span>            dispersion <span class="op">=</span> <span class="cn">FALSE</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">new</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/update.html" class="external-link">update</a></span><span class="op">(</span><span class="va">old</span>, <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span><span class="fl">101</span><span class="op">:</span><span class="fl">150</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span>, epochs <span class="op">=</span> <span class="fl">5L</span>,</span></span>
+<span class="r-in"><span>              verbose <span class="op">=</span> <span class="cn">FALSE</span>, retention <span class="op">=</span> <span class="st">"prototypes"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">new</span><span class="op">$</span><span class="va">retention_result</span><span class="op">$</span><span class="va">output</span><span class="op">$</span><span class="va">loss_after</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1.261822e-06</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>
