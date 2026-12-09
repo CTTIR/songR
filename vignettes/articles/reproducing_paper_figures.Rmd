@@ -443,6 +443,31 @@ is reproducible via `data-raw/reproduction/repro_procrustes.R`.
 knitr::include_graphics("reference_parity_overlay.png")
 ```
 
+### Two upstream reference states
+
+The upstream repository now has a second line of development, the branch
+`UMAP_dispersion` (validated here at commit 76c768d). Its core SONG kernels
+are unchanged from `master` (1ef8da5), which remains the reference for the
+tests above. songR adopts two of its additions as opt-in features, so the
+defaults and all results above are unchanged:
+
+- **Layout retention** for incremental updates, `update(retention = )`. The
+  retention objective, its temperature and gradient match the upstream code
+  to within 1e-8 on fixed inputs. In an incremental blobs scenario (four
+  classes, then four more; five seeds) prototype retention keeps the old
+  layout in both implementations (aligned centroid drift below 0.005 of the
+  layout's spread, old-class 5-NN accuracy 1.0). Without retention, songR's
+  update moves old points less than the reference's, which grows more new
+  coding vectors; the neighbourhood overlap of these baseline modes falls
+  outside its pre-registered band.
+- **Dispersion presets**, `song(dispersion_control = "reference")` and
+  `"umap_dispersion"`, which reproduce the gentle upstream refinement settings
+  next to songR's stronger default.
+
+The adoption decision for every upstream commit, the deviations and the
+measured numbers are listed in the
+[reference-parity summary](https://github.com/CTTIR/songR/blob/main/tests/testthat/fixtures/reference/PARITY.md).
+
 ## Citation
 
 ```{r citation, eval = FALSE}

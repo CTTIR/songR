@@ -9,3 +9,23 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.IED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------
+The text above is the licence of the SONG Python implementation
+(https://github.com/damithsenanayake/SONG), reproduced unchanged. songR is
+an independent R/C++ implementation, not supported or endorsed by the
+original author. Parts adapted from that implementation:
+
+- Core SONG training, growth, edge ageing and layout updates
+  (src/song_core.cpp, src/knn.cpp): song/song.py and song/util.py, branch
+  master at 1ef8da5; deviations D1, D3 and D4 are listed in
+  tests/testthat/fixtures/reference/PARITY.md.
+- Dispersion presets "reference" and "umap_dispersion"
+  (R/dispersion-control.R): parameter values of song/song.py, master at
+  1ef8da5 and branch UMAP_dispersion at 76c768d.
+- Layout retention (R/retention.R): neighbourhood temperature, retention
+  objective and gradient of song/retention.py (26b20b7, 76c768d); the
+  "samples" and "prototypes" procedures of song/song.py (26b20b7, 76c768d);
+  the "restore" control of reports/song_prototype_kl_seeds.py (76c768d).
+- Retention metrics of the tests (tests/testthat/helper-retention-metrics.R):
+  the upstream reports at 76c768d.

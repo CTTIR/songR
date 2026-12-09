@@ -12,7 +12,9 @@
   verbose = TRUE,
   ...,
   feature_manifest = NULL,
-  seed = NULL
+  seed = NULL,
+  retention = c("none", "prototypes", "samples", "restore"),
+  retention_control = NULL
 )
 }
 \arguments{
@@ -37,11 +39,25 @@ Named features must follow training order. See \code{\link[=song]{song()}} for t
 existing random-stream behaviour; the original fit seed is not reused. A
 non-\code{NULL} seed is passed to \code{\link[=set.seed]{set.seed()}} and resets the session's random
 number stream.}
+
+\item{retention}{Layout retention after the update, one of \code{"none"}
+(default: the update as before), \code{"prototypes"}, \code{"samples"} or
+\code{"restore"}. See "Layout retention".}
+
+\item{retention_control}{\code{NULL} or a list with any of \code{kl_weight} (default
+1), \code{position_weight} (default 1) and \code{maxiter} (default 30), used by
+\code{retention = "prototypes"} and \code{"samples"}. The weights must be
+non-negative and not both zero; \code{maxiter} is the iteration limit of the
+L-BFGS-B optimisation.}
 }
 \value{
 An updated \code{"song_model"} object with grown codebook
 incorporating the new data. \code{embedding} and \code{assignments} describe only
-\code{X_new}; \code{n_input} counts all training rows across updates.
+\code{X_new}; \code{n_input} counts all training rows across updates. With a
+retention mode other than \code{"none"}, \code{retention_result} holds the
+diagnostics of the retention step (losses before and after, optimiser
+evaluations and convergence code, temperature, number of protected or
+affected coding vectors) and \code{parameters$retention} the mode.
 }
 \description{
 Adds new data to an existing SONG model. This is the key differentiator
@@ -67,9 +83,53 @@ An update continues the core SONG training from the stored coordinates and
 does not repeat the UMAP dispersion step of \code{\link[=song]{song()}}; the returned
 coordinates are those of the continued training.
 }
+\section{Layout retention}{
+
+Training on new data moves existing coding vectors and their coordinates,
+so earlier observations can change place after an update. The optional
+retention modes follow the opt-in retention of the upstream branch
+\code{UMAP_dispersion} (commits 26b20b7 and 76c768d) and act after the update:
+\describe{
+\item{\code{"prototypes"}}{The coding vectors and coordinates of the model
+before the update are refined towards their previous values, in the
+input space and in the embedding, by minimising
+\verb{kl_weight * KL + position_weight * position KL} with L-BFGS-B. KL is
+the mean Kullback-Leibler divergence between the old and new
+neighbourhood distributions (softmax of negative squared distances at
+a fixed temperature, the median positive squared distance of the old
+layout); position KL is the KL between isotropic Gaussians at the old
+and new positions, a scaled squared displacement. No old input rows
+are needed. songR never reuses coding-vector slots, so the old coding
+vectors keep their indices.}
+\item{\code{"samples"}}{Uses the anchor rows stored by
+\code{song(retention_anchors = )}: each anchor is mapped to its nearest
+coding vector after the update, and only the coordinates of those
+coding vectors are moved so that the anchors' layout stays close to
+their layout after the first fit. Coding vectors are not changed. The
+anchors are kept unchanged through later updates.}
+\item{\code{"restore"}}{Sets the coding vectors and coordinates of the model
+before the update back to their previous values exactly; new coding
+vectors keep their trained values. Upstream reports that this exact
+restoration retains old structure as well as the position KL at lower
+cost, so it serves as the control condition.}
+}
+After a retention step, \code{assignments} and \code{embedding} of \code{X_new} are
+recomputed with the retained codebook, so they agree with \code{\link[=predict]{predict()}}.
+Retention trades some fit to the new data for stability of the old layout;
+it does not make earlier projections reusable without reprojection. The
+dense KL is quadratic in the number of old coding vectors (or anchors).
+}
+
 \examples{
 model <- song(as.matrix(iris[1:100, 1:4]), epochs = 5L, seed = 42)
 model <- update(model, as.matrix(iris[101:150, 1:4]), epochs = 5L)
+
+# Keep the old part of the layout in place
+old <- song(as.matrix(iris[1:100, 1:4]), epochs = 5L, seed = 1,
+            dispersion = FALSE, verbose = FALSE)
+new <- update(old, as.matrix(iris[101:150, 1:4]), epochs = 5L,
+              verbose = FALSE, retention = "prototypes")
+new$retention_result$output$loss_after
 
 }
 \references{
@@ -77,6 +137,15 @@ Senanayake, D. A., Wang, W., Naik, S. H., & Halgamuge, S. (2021).
 Self-Organizing Nebulous Growths for Robust and Incremental Data
 Visualization. \emph{IEEE Transactions on Neural Networks and Learning
 Systems}, 32(10), 4588--4602. \doi{10.1109/TNNLS.2020.3023941}
+
+Upstream Python implementation (BSD-3-Clause): SONG, branch
+\code{UMAP_dispersion} at commit 76c768d (files \code{song/retention.py} and
+\code{song/song.py}), \url{https://github.com/damithsenanayake/SONG}.
+
+SONG as an initialization for UMAP: a preliminary MNIST study. Preprint
+draft, unpublished and not peer reviewed (revised 24 October 2026; author
+list not yet confirmed), file \code{preprint/SONG_initialized_UMAP.md} of the
+upstream branch \code{UMAP_dispersion} at commit 76c768d, sections 4.2 to 4.4.
 }
 \seealso{
 \code{\link{song}}, \code{\link{predict.song_model}}

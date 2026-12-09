@@ -73,6 +73,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// nearest_sorted_cpp
+arma::uvec nearest_sorted_cpp(const arma::mat& X, const arma::mat& C);
+RcppExport SEXP _songR_nearest_sorted_cpp(SEXP XSEXP, SEXP CSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type C(CSEXP);
+    rcpp_result_gen = Rcpp::wrap(nearest_sorted_cpp(X, C));
+    return rcpp_result_gen;
+END_RCPP
+}
 // song_fit_cpp
 Rcpp::List song_fit_cpp(const arma::mat& X, int d_out, int im_neix, double epsilon, int max_its, double lrst, double a_param, double b_param, double spread_factor, int ns_rate, double min_strength, int max_prototypes, double lr_sigma, bool verbose, int seed);
 RcppExport SEXP _songR_song_fit_cpp(SEXP XSEXP, SEXP d_outSEXP, SEXP im_neixSEXP, SEXP epsilonSEXP, SEXP max_itsSEXP, SEXP lrstSEXP, SEXP a_paramSEXP, SEXP b_paramSEXP, SEXP spread_factorSEXP, SEXP ns_rateSEXP, SEXP min_strengthSEXP, SEXP max_prototypesSEXP, SEXP lr_sigmaSEXP, SEXP verboseSEXP, SEXP seedSEXP) {
@@ -127,6 +139,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// nearest_k_check_cpp
+arma::umat nearest_k_check_cpp(const arma::vec& dist, int k);
+RcppExport SEXP _songR_nearest_k_check_cpp(SEXP distSEXP, SEXP kSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type dist(distSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    rcpp_result_gen = Rcpp::wrap(nearest_k_check_cpp(dist, k));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_songR_sq_euclidean_dist_cpp", (DL_FUNC) &_songR_sq_euclidean_dist_cpp, 2},
@@ -134,8 +158,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"_songR_sq_dist_to_rows_cpp", (DL_FUNC) &_songR_sq_dist_to_rows_cpp, 2},
     {"_songR_knn_search_cpp", (DL_FUNC) &_songR_knn_search_cpp, 3},
     {"_songR_batch_knn_search_cpp", (DL_FUNC) &_songR_batch_knn_search_cpp, 3},
+    {"_songR_nearest_sorted_cpp", (DL_FUNC) &_songR_nearest_sorted_cpp, 2},
     {"_songR_song_fit_cpp", (DL_FUNC) &_songR_song_fit_cpp, 15},
     {"_songR_song_update_cpp", (DL_FUNC) &_songR_song_update_cpp, 19},
+    {"_songR_nearest_k_check_cpp", (DL_FUNC) &_songR_nearest_k_check_cpp, 2},
     {NULL, NULL, 0}
 };
 

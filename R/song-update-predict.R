@@ -19,10 +19,22 @@
 #'   number stream.
 #' @param feature_manifest The unchanged manifest supplied at training, if any.
 #'   Named features must follow training order. See [song()] for the contract.
+#' @param retention Layout retention after the update, one of `"none"`
+#'   (default: the update as before), `"prototypes"`, `"samples"` or
+#'   `"restore"`. See "Layout retention".
+#' @param retention_control `NULL` or a list with any of `kl_weight` (default
+#'   1), `position_weight` (default 1) and `maxiter` (default 30), used by
+#'   `retention = "prototypes"` and `"samples"`. The weights must be
+#'   non-negative and not both zero; `maxiter` is the iteration limit of the
+#'   L-BFGS-B optimisation.
 #'
 #' @return An updated \code{"song_model"} object with grown codebook
 #'   incorporating the new data. `embedding` and `assignments` describe only
-#'   `X_new`; `n_input` counts all training rows across updates.
+#'   `X_new`; `n_input` counts all training rows across updates. With a
+#'   retention mode other than `"none"`, `retention_result` holds the
+#'   diagnostics of the retention step (losses before and after, optimiser
+#'   evaluations and convergence code, temperature, number of protected or
+#'   affected coding vectors) and `parameters$retention` the mode.
 #' @details
 #' `lineage` schema 1.0.0 records a revision, a deterministic SHA-256 model
 #' identifier and its parent identifier. Identifiers bind the ordered projection
@@ -41,10 +53,52 @@
 #' does not repeat the UMAP dispersion step of [song()]; the returned
 #' coordinates are those of the continued training.
 #'
+#' @section Layout retention:
+#' Training on new data moves existing coding vectors and their coordinates,
+#' so earlier observations can change place after an update. The optional
+#' retention modes follow the opt-in retention of the upstream branch
+#' `UMAP_dispersion` (commits 26b20b7 and 76c768d) and act after the update:
+#' \describe{
+#'   \item{`"prototypes"`}{The coding vectors and coordinates of the model
+#'     before the update are refined towards their previous values, in the
+#'     input space and in the embedding, by minimising
+#'     `kl_weight * KL + position_weight * position KL` with L-BFGS-B. KL is
+#'     the mean Kullback-Leibler divergence between the old and new
+#'     neighbourhood distributions (softmax of negative squared distances at
+#'     a fixed temperature, the median positive squared distance of the old
+#'     layout); position KL is the KL between isotropic Gaussians at the old
+#'     and new positions, a scaled squared displacement. No old input rows
+#'     are needed. songR never reuses coding-vector slots, so the old coding
+#'     vectors keep their indices.}
+#'   \item{`"samples"`}{Uses the anchor rows stored by
+#'     `song(retention_anchors = )`: each anchor is mapped to its nearest
+#'     coding vector after the update, and only the coordinates of those
+#'     coding vectors are moved so that the anchors' layout stays close to
+#'     their layout after the first fit. Coding vectors are not changed. The
+#'     anchors are kept unchanged through later updates.}
+#'   \item{`"restore"`}{Sets the coding vectors and coordinates of the model
+#'     before the update back to their previous values exactly; new coding
+#'     vectors keep their trained values. Upstream reports that this exact
+#'     restoration retains old structure as well as the position KL at lower
+#'     cost, so it serves as the control condition.}
+#' }
+#' After a retention step, `assignments` and `embedding` of `X_new` are
+#' recomputed with the retained codebook, so they agree with [predict()].
+#' Retention trades some fit to the new data for stability of the old layout;
+#' it does not make earlier projections reusable without reprojection. The
+#' dense KL is quadratic in the number of old coding vectors (or anchors).
+#'
 #' @export
 #' @examples
 #' model <- song(as.matrix(iris[1:100, 1:4]), epochs = 5L, seed = 42)
 #' model <- update(model, as.matrix(iris[101:150, 1:4]), epochs = 5L)
+#'
+#' # Keep the old part of the layout in place
+#' old <- song(as.matrix(iris[1:100, 1:4]), epochs = 5L, seed = 1,
+#'             dispersion = FALSE, verbose = FALSE)
+#' new <- update(old, as.matrix(iris[101:150, 1:4]), epochs = 5L,
+#'               verbose = FALSE, retention = "prototypes")
+#' new$retention_result$output$loss_after
 #'
 #' @references
 #' Senanayake, D. A., Wang, W., Naik, S. H., & Halgamuge, S. (2021).
@@ -52,10 +106,21 @@
 #' Visualization. \emph{IEEE Transactions on Neural Networks and Learning
 #' Systems}, 32(10), 4588--4602. \doi{10.1109/TNNLS.2020.3023941}
 #'
+#' Upstream Python implementation (BSD-3-Clause): SONG, branch
+#' `UMAP_dispersion` at commit 76c768d (files `song/retention.py` and
+#' `song/song.py`), \url{https://github.com/damithsenanayake/SONG}.
+#'
+#' SONG as an initialization for UMAP: a preliminary MNIST study. Preprint
+#' draft, unpublished and not peer reviewed (revised 24 October 2026; author
+#' list not yet confirmed), file `preprint/SONG_initialized_UMAP.md` of the
+#' upstream branch `UMAP_dispersion` at commit 76c768d, sections 4.2 to 4.4.
+#'
 #' @seealso \code{\link{song}}, \code{\link{predict.song_model}}
 update.song_model <- function(object, X_new, epochs = 50L,
                               alpha = NULL, verbose = TRUE, ..., feature_manifest = NULL,
-                              seed = NULL) {
+                              seed = NULL,
+                              retention = c("none", "prototypes", "samples", "restore"),
+                              retention_control = NULL) {
   .song_check_model(object, update = TRUE)
   .song_check_lineage(object)
   X_new <- validate_input(X_new)
@@ -77,6 +142,20 @@ update.song_model <- function(object, X_new, epochs = 50L,
   .song_check_decay(lr_sigma)
   .song_check_flag(verbose, "verbose")
   .song_check_seed(seed)
+  retention <- .song_retention_mode(retention)
+  retention_control <- .song_retention_control(retention_control, retention)
+  if (retention == "samples") {
+    if (is.null(object$retention_anchors)) {
+      cli::cli_abort(c(
+        "`retention = \"samples\"` needs anchors stored at the initial fit.",
+        "i" = "Fit the model with {.code song(..., retention_anchors = 256L)}."
+      ))
+    }
+    .song_check_anchors(object$retention_anchors, object$D, params$d)
+  }
+  if (retention == "prototypes" && nrow(object$C) < 2L) {
+    cli::cli_abort("`retention = \"prototypes\"` needs at least two coding vectors in the model.")
+  }
   if (!.song_scalar(params$epochs) || params$epochs < 1 ||
         params$epochs != trunc(params$epochs)) {
     cli::cli_abort("The stored model has an invalid epoch count.", class = "song_error_model")
@@ -122,6 +201,10 @@ update.song_model <- function(object, X_new, epochs = 50L,
     seed           = if (!is.null(seed)) as.integer(seed) else -1L
   ), scale = max(abs(X_new), abs(object$C)))
 
+  if (retention != "none") {
+    result <- .song_apply_retention(result, object, retention, retention_control, X_new)
+  }
+
   total_epochs <- as.double(params$epochs) + epochs
   params$epochs <- if (total_epochs <= .Machine$integer.max) {
     as.integer(total_epochs)
@@ -129,10 +212,14 @@ update.song_model <- function(object, X_new, epochs = 50L,
     total_epochs
   }
   params$update_seed <- seed
+  params$retention <- retention
+  params$retention_control <- retention_control
   total_input <- as.double(object$n_input) + n_new
   if (total_input <= .Machine$integer.max) total_input <- as.integer(total_input)
   model <- new_song_model(result, params, total_input, object$D,
                           object$feature_contract)
+  model$retention_anchors <- object$retention_anchors
+  model$retention_result <- result$retention_result
   model$lineage <- .song_model_lineage(model, parent = object)
   model
 }

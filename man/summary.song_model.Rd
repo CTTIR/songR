@@ -16,7 +16,8 @@ Invisible \code{object}.
 }
 \description{
 Provides a detailed summary of a \code{"song_model"} object, including
-quantisation error and edge statistics.
+quantisation error and edge statistics, the dispersion settings and, when
+present, retention anchors and the outcome of a retention step.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)
