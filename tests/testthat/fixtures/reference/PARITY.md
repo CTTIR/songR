@@ -245,3 +245,67 @@ retention modes themselves agree: prototype and restore retention keep the
 old layout in both implementations (drift below 0.005, overlap 0.90–0.99).
 Whether to accept a documented, wider overlap band for the baseline, or to
 revisit D3 and the growth threshold, is an open decision.
+
+## Benchmark against both reference states (December 2026)
+
+Stratified 5000-row samples of MNIST and Fashion-MNIST (raw pixels / 255) and
+all 1440 COIL-20 images (reduced to 32×32); seeds 1–3; two threads; package
+defaults unless stated (songR: `song(X, seed)`; upstream: `SONG(random_seed)`
+with its UMAP dispersion and, at `UMAP_dispersion`, PCA to 50 components).
+Metrics computed with one R implementation for all methods: AMI of k-means on
+the embedding (5 starts per k-means seed, 5 k-means seeds), trustworthiness at
+k = 10 (input-space ranks; ties in the embedding by row number), 5-NN label
+accuracy on an 80/20 stratified split; runtime is the median wall-clock time.
+The machine was heavily loaded by other work during the runs, so runtimes are
+indicative only. Samusik and Wong were not run (data not available offline).
+
+| dataset | method | AMI | T@10 | 5-NN | runtime (s) |
+|---------|--------|-----|------|------|-------------|
+| MNIST 5k | songR main = branch (default) | 0.729 | 0.957 | 0.908 | 20–22 |
+| | songR, input PCA-50 | 0.780 | 0.958 | 0.923 | 5.2 |
+| | songR, preset `"umap_dispersion"` | 0.495 | 0.815 | 0.705 | 17.7 |
+| | upstream 76c768d | 0.704 | 0.960 | 0.873 | 2.8 |
+| | upstream master | 0.687 | 0.964 | 0.881 | 7.5 |
+| Fashion-MNIST 5k | songR main = branch (default) | 0.591 | 0.978 | 0.752 | 19–20 |
+| | songR, input PCA-50 | 0.607 | 0.979 | 0.772 | 5.8 |
+| | songR, preset `"umap_dispersion"` | 0.488 | 0.956 | 0.692 | 20.1 |
+| | upstream 76c768d | 0.579 | 0.977 | 0.736 | 2.4 |
+| | upstream master | 0.587 | 0.979 | 0.759 | 2.0 |
+| COIL-20 | songR main = branch (default) | 0.845 | 0.994 | 0.877 | 7.3 |
+| | songR, input PCA-50 | 0.861 | 0.991 | 0.896 | 1.7 |
+| | songR, preset `"umap_dispersion"` | 0.793 | 0.962 | 0.873 | 6.7 |
+| | upstream 76c768d | 0.805 | 0.960 | 0.839 | 1.9 |
+| | upstream master | 0.814 | 0.983 | 0.882 | 2.5 |
+
+- **main and branch** produce byte-identical embeddings in all nine default
+  runs; their runtimes do not differ beyond noise (the faster nearest search
+  brings no measurable gain at this size).
+- **PCA**: projecting the input to 50 principal components before `song()`
+  (`prcomp(X, rank. = 50)$x`, timing included) is 3–4 times faster with equal
+  or slightly better quality on all three datasets. songR does not do this
+  internally; see the open decision on an opt-in PCA path.
+- **Dispersion preset** `"umap_dispersion"` (the gentle upstream refinement)
+  is clearly worse than songR's default on songR's layouts, which confirms the
+  stronger default.
+
+Incremental MNIST (digits 0–4, 5000 rows, then 5–9, 5000 rows; 30 training
+steps each; no dispersion; 256 anchors; seeds 1–3; old-row metrics after the
+update, new-row 5-NN accuracy for the update batch):
+
+| mode | old 5-NN acc. songR / ref | drift songR / ref | overlap@15 songR / ref | new 5-NN songR / ref | update time (s) songR / ref |
+|------|---------------------------|-------------------|------------------------|----------------------|-----------------------------|
+| none | 0.749 / 0.787 | 0.547 / 0.645 | 0.108 / 0.113 | 0.940 / 0.944 | 18.5 / 0.8 |
+| prototypes | 0.969 / 0.967 | 0.012 / 0.018 | 0.942 / 0.939 | 0.899 / 0.931 | 17.9 / 0.8 |
+| restore | 0.969 / 0.967 | 0.010 / 0.018 | 0.965 / 0.945 | 0.899 / 0.930 | 17.4 / 0.9 |
+| samples | 0.747 / 0.786 | 0.373 / 0.391 | 0.108 / 0.111 | 0.938 / 0.940 | 20.4 / 1.3 |
+
+Before the update the old-row 5-NN accuracy is 0.974 (songR) and 0.972
+(reference). Prototype and restore retention keep it within 0.005 in both
+implementations; songR's retention costs more accuracy on the new rows
+(0.899 against 0.931). On this data the overlap of the baseline modes agrees
+(0.108 against 0.113), unlike on the blobs. The upstream update is about
+20 times faster here (PCA-50 neighbourhood search and numba against songR on
+raw 784 features). The neighbourhood KL of the anchors is not comparable
+between the implementations: about 5000 old rows share about 300 coordinates,
+so the metric is dominated by exact ties; songR reassigns fewer old rows to
+new coding vectors under `"restore"` (1.4–1.9 % against 2.9 %).

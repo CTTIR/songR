@@ -112,6 +112,14 @@
 #' the presets `"reference"` and `"umap_dispersion"` use the gentler upstream
 #' values. `parameters$dispersion_control` records the resolved settings.
 #'
+#' songR trains on the features as given. The upstream Python implementation
+#' projects inputs with more than 50 columns to 50 principal components; doing
+#' this before `song()`, for example with `prcomp(X, rank. = 50)`, was three
+#' to four times faster with equal or better cluster quality on MNIST,
+#' Fashion-MNIST and COIL-20 in the package benchmarks. Apply the same
+#' projection (`predict()` of the `prcomp` object) to data passed to
+#' [predict.song_model()] and [update.song_model()].
+#'
 #' @return An S3 object of class \code{"song_model"} containing:
 #' \describe{
 #'   \item{Y}{Embedding coordinates of coding vectors (\code{n_coding x d}).}

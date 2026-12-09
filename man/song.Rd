@@ -184,6 +184,14 @@ collapsed on hard, multi-class data, and the stronger refinement raised
 AMI on every benchmark dataset. \code{dispersion_control} exposes these values;
 the presets \code{"reference"} and \code{"umap_dispersion"} use the gentler upstream
 values. \code{parameters$dispersion_control} records the resolved settings.
+
+songR trains on the features as given. The upstream Python implementation
+projects inputs with more than 50 columns to 50 principal components; doing
+this before \code{song()}, for example with \code{prcomp(X, rank. = 50)}, was three
+to four times faster with equal or better cluster quality on MNIST,
+Fashion-MNIST and COIL-20 in the package benchmarks. Apply the same
+projection (\code{predict()} of the \code{prcomp} object) to data passed to
+\code{\link[=predict.song_model]{predict.song_model()}} and \code{\link[=update.song_model]{update.song_model()}}.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)
