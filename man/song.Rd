@@ -22,7 +22,9 @@ song(
   dispersion = TRUE,
   seed = NULL,
   verbose = TRUE,
-  feature_manifest = NULL
+  feature_manifest = NULL,
+  dispersion_control = NULL,
+  retention_anchors = 0L
 )
 }
 \arguments{
@@ -103,6 +105,22 @@ externally applied transform/normalisation recipes, including parameters or
 a versioned reference identifier; use \code{"identity"}/\code{"none"} when applicable.
 The manifest records declarations; it does not apply transformations or
 establish that supplied measurements have the declared physical meaning.}
+
+\item{dispersion_control}{Settings of the UMAP refinement used when
+\code{dispersion = TRUE}: \code{NULL} (default) for the songR settings (\code{n_epochs = 200}, \code{learning_rate = 1}, \code{min_dist = 0.1}, \code{n_neighbors = 15}), a named
+list overriding any of these four values, or the name of a preset:
+\code{"songR"} (the default), \code{"reference"} (the values of the upstream branch
+\code{master}: 11, 0.01, 0.001, 15) or \code{"umap_dispersion"} (the upstream branch
+\code{UMAP_dispersion} at commit 76c768d: 11, 0.01, 0.1, 15). The presets set
+these values only; the initialisation stays the winsorised SONG layout
+described in Details.}
+
+\item{retention_anchors}{Integer. Number of training rows to store as
+anchors for \code{update(retention = "samples")} (default 0: none). With a
+positive value, \code{min(retention_anchors, nrow(X))} rows are drawn at random
+after training and stored, with the coordinates \code{\link[=predict.song_model]{predict.song_model()}}
+gives them, in \code{retention_anchors} of the returned model. The model then
+contains raw training rows. Must be 0 or at least 2.}
 }
 \value{
 An S3 object of class \code{"song_model"} containing:
@@ -126,6 +144,8 @@ number of epochs and has no early-stopping criterion.}
 \item{D}{Number of input features.}
 \item{feature_contract}{Versioned feature order, declared metadata and missing-value policy.}
 \item{lineage}{Projection version, parent identifier and reprojection policy.}
+\item{retention_anchors}{Only with \code{retention_anchors > 0}: a list with the
+anchor rows \code{X}, their coordinates \code{Y} and their row numbers \code{rows}.}
 }
 }
 \description{
@@ -157,6 +177,13 @@ fails, for example on very small inputs, a warning is issued and the raw
 SONG embedding is returned. \code{parameters$dispersion} records the request,
 not whether \pkg{uwot} was available. \code{\link[=update.song_model]{update.song_model()}} continues the
 core SONG training and does not repeat the refinement.
+
+The default refinement (200 epochs, learning rate 1, \code{min_dist} 0.1) is
+stronger than in the Python reference: songR's raw layout is more
+collapsed on hard, multi-class data, and the stronger refinement raised
+AMI on every benchmark dataset. \code{dispersion_control} exposes these values;
+the presets \code{"reference"} and \code{"umap_dispersion"} use the gentler upstream
+values. \code{parameters$dispersion_control} records the resolved settings.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)
@@ -168,6 +195,11 @@ Senanayake, D. A., Wang, W., Naik, S. H., & Halgamuge, S. (2021).
 Self-Organizing Nebulous Growths for Robust and Incremental Data
 Visualization. \emph{IEEE Transactions on Neural Networks and Learning
 Systems}, 32(10), 4588--4602. \doi{10.1109/TNNLS.2020.3023941}
+
+Upstream Python implementation (BSD-3-Clause): SONG, branch \code{master} at
+commit 1ef8da5 and branch \code{UMAP_dispersion} at commit 76c768d,
+\url{https://github.com/damithsenanayake/SONG}. The dispersion presets
+follow \code{song/song.py} of these commits.
 }
 \seealso{
 \code{\link{update.song_model}}, \code{\link{predict.song_model}},
