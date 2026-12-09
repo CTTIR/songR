@@ -1,0 +1,5 @@
+# Read by github-workspace (ghw). Fields: see rules.yml in r-heller/github-workspace.
+schema: 1
+kind: r-package
+title: "songR: Self-Organizing Nebulous Growths for Dimensionality Reduction"
+status: active

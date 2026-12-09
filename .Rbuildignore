@@ -28,3 +28,4 @@
 ^\.gitguard-allow$
 ^\.rpackagesaudit$
 ^TODO\.md$
+^repo\.yml$
