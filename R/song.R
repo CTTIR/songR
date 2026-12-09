@@ -61,6 +61,21 @@
 #'   current stream is used and advanced.
 #' @param verbose Logical. Whether to print progress per epoch (default: TRUE).
 #'
+#' @param dispersion_control Settings of the UMAP refinement used when
+#'   `dispersion = TRUE`: `NULL` (default) for the songR settings (`n_epochs =
+#'   200`, `learning_rate = 1`, `min_dist = 0.1`, `n_neighbors = 15`), a named
+#'   list overriding any of these four values, or the name of a preset:
+#'   `"songR"` (the default), `"reference"` (the values of the upstream branch
+#'   `master`: 11, 0.01, 0.001, 15) or `"umap_dispersion"` (the upstream branch
+#'   `UMAP_dispersion` at commit 76c768d: 11, 0.01, 0.1, 15). The presets set
+#'   these values only; the initialisation stays the winsorised SONG layout
+#'   described in Details.
+#' @param retention_anchors Integer. Number of training rows to store as
+#'   anchors for `update(retention = "samples")` (default 0: none). With a
+#'   positive value, `min(retention_anchors, nrow(X))` rows are drawn at random
+#'   after training and stored, with the coordinates [predict.song_model()]
+#'   gives them, in `retention_anchors` of the returned model. The model then
+#'   contains raw training rows. Must be 0 or at least 2.
 #' @param feature_manifest Optional data frame with exactly these character
 #'   columns, in order: `feature`, `compartment`, `statistic`, `unit`, `transform`,
 #'   `normalization`. Rows must follow the named input columns. Describe complete
@@ -90,6 +105,21 @@
 #' not whether \pkg{uwot} was available. [update.song_model()] continues the
 #' core SONG training and does not repeat the refinement.
 #'
+#' The default refinement (200 epochs, learning rate 1, `min_dist` 0.1) is
+#' stronger than in the Python reference: songR's raw layout is more
+#' collapsed on hard, multi-class data, and the stronger refinement raised
+#' AMI on every benchmark dataset. `dispersion_control` exposes these values;
+#' the presets `"reference"` and `"umap_dispersion"` use the gentler upstream
+#' values. `parameters$dispersion_control` records the resolved settings.
+#'
+#' songR trains on the features as given. The upstream Python implementation
+#' projects inputs with more than 50 columns to 50 principal components; doing
+#' this before `song()`, for example with `prcomp(X, rank. = 50)`, was three
+#' to four times faster with equal or better cluster quality on MNIST,
+#' Fashion-MNIST and COIL-20 in the package benchmarks. Apply the same
+#' projection (`predict()` of the `prcomp` object) to data passed to
+#' [predict.song_model()] and [update.song_model()].
+#'
 #' @return An S3 object of class \code{"song_model"} containing:
 #' \describe{
 #'   \item{Y}{Embedding coordinates of coding vectors (\code{n_coding x d}).}
@@ -111,6 +141,8 @@
 #'   \item{D}{Number of input features.}
 #'   \item{feature_contract}{Versioned feature order, declared metadata and missing-value policy.}
 #'   \item{lineage}{Projection version, parent identifier and reprojection policy.}
+#'   \item{retention_anchors}{Only with `retention_anchors > 0`: a list with the
+#'     anchor rows `X`, their coordinates `Y` and their row numbers `rows`.}
 #' }
 #'
 #' @export
@@ -123,6 +155,11 @@
 #' Self-Organizing Nebulous Growths for Robust and Incremental Data
 #' Visualization. \emph{IEEE Transactions on Neural Networks and Learning
 #' Systems}, 32(10), 4588--4602. \doi{10.1109/TNNLS.2020.3023941}
+#'
+#' Upstream Python implementation (BSD-3-Clause): SONG, branch `master` at
+#' commit 1ef8da5 and branch `UMAP_dispersion` at commit 76c768d,
+#' \url{https://github.com/damithsenanayake/SONG}. The dispersion presets
+#' follow `song/song.py` of these commits.
 #'
 #' @seealso \code{\link{update.song_model}}, \code{\link{predict.song_model}},
 #'   \code{\link{plot.song_model}}
@@ -144,7 +181,9 @@ song <- function(
   dispersion = TRUE,
   seed = NULL,
   verbose = TRUE,
-  feature_manifest = NULL
+  feature_manifest = NULL,
+  dispersion_control = NULL,
+  retention_anchors = 0L
 ) {
   # Input validation
   X <- validate_input(X)
@@ -162,6 +201,8 @@ song <- function(
   .song_check_flag(dispersion, "dispersion")
   .song_check_flag(verbose, "verbose")
   .song_check_seed(seed)
+  dispersion_control <- .song_dispersion_control(dispersion_control)
+  .song_check_anchor_count(retention_anchors)
   d  <- as.integer(d)
   k  <- as.integer(k)
   epochs <- as.integer(epochs)
@@ -246,22 +287,26 @@ song <- function(
 
     # Dispersion refines the (frozen) SONG embedding into the 2-D plane with
     # UMAP, initialised from the [0, 10]-scaled SONG layout. The Python
-    # reference uses a very gentle refinement (n_epochs = 11, lr = 0.01,
-    # min_dist = 0.001) because its raw SONG embedding is already well spread.
-    # songR's raw embedding is more collapsed on hard, multi-class data, so a
-    # gentle refinement leaves it stranded near one axis. A stronger, standard
-    # UMAP refinement (200 epochs, lr = 1.0, min_dist = 0.1) lets the embedding
-    # use the full plane and, in benchmarks, improves cluster quality (AMI) on
-    # every tested dataset while keeping the SONG structure as the init.
+    # reference uses a very gentle refinement (master 1ef8da5: n_epochs = 11,
+    # lr = 0.01, min_dist = 0.001; UMAP_dispersion 76c768d: 11, 0.01, 0.1)
+    # because its raw SONG embedding is already well spread. songR's raw
+    # embedding is more collapsed on hard, multi-class data, so a gentle
+    # refinement leaves it stranded near one axis. The default, a stronger,
+    # standard UMAP refinement (200 epochs, lr = 1.0, min_dist = 0.1), lets
+    # the embedding use the full plane and, in benchmarks, improves cluster
+    # quality (AMI) on every tested dataset while keeping the SONG structure
+    # as the init. `dispersion_control` sets these values; the presets and
+    # their upstream sources are in R/dispersion-control.R.
     # n_sgd_threads = 1L pins the SGD to be deterministic regardless of n_threads.
     umap_result <- tryCatch(
       uwot::umap(
         X,
+        n_neighbors   = dispersion_control$n_neighbors,
         n_components  = d,
-        n_epochs      = 200L,
+        n_epochs      = dispersion_control$n_epochs,
         init          = y_init,
-        min_dist      = 0.1,
-        learning_rate = 1.0,
+        min_dist      = dispersion_control$min_dist,
+        learning_rate = dispersion_control$learning_rate,
         verbose       = FALSE,
         n_threads     = 1L,
         n_sgd_threads = 1L       # deterministic SGD regardless of n_threads
@@ -308,10 +353,16 @@ song <- function(
     alpha = alpha, a = a, b = b, spread_factor = spread_factor,
     neg_sample_rate = neg_sample_rate, e_min = e_min,
     max_age = max_age, max_prototypes = max_prototypes,
-    lr_sigma = lr_sigma, dispersion = dispersion, seed = seed
+    lr_sigma = lr_sigma, dispersion = dispersion, seed = seed,
+    dispersion_control = dispersion_control,
+    retention_anchors = as.integer(min(retention_anchors, n))
   )
 
   model <- new_song_model(result, parameters, n, D, feature_contract)
+  if (retention_anchors > 0) {
+    model$retention_anchors <- .song_store_anchors(X, model$assignments, model$Y,
+                                                   retention_anchors)
+  }
   model$lineage <- .song_model_lineage(model)
   model
 }

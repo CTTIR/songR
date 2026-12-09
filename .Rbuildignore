@@ -27,3 +27,4 @@
 ^src/.*\.(gcda|gcno|gcov)$
 ^\.gitguard-allow$
 ^\.rpackagesaudit$
+^TODO\.md$

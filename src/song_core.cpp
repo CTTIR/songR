@@ -38,6 +38,62 @@ static inline int rand_int(int lo, int hi) {
   return r(0);
 }
 
+// The k nearest coding vectors in ascending order of distance, as
+// arma::sort_index(dist).head(k) returns them. A partial selection of the
+// k + 1 smallest distances replaces the full sort; if these are not strictly
+// increasing (a tie that could change the order or the membership of the k
+// nearest) or any distance is NaN, the full sort decides. The result is
+// therefore identical to the full sort by construction, including its
+// tie-breaks and its error on NaN distances.
+static arma::uvec nearest_k(const arma::vec& dist, int k) {
+  const int n = dist.n_elem;
+  const int m = std::min(k + 1, n);
+  if (k < 1 || m > 32) {
+    arma::uvec order = arma::sort_index(dist);
+    return order.head(k);
+  }
+  double val[33];
+  arma::uword idx[33];
+  int filled = 0;
+  bool fallback = false;
+  for (int i = 0; i < n; i++) {
+    const double d = dist(i);
+    if (d != d) {
+      fallback = true;
+      break;
+    }
+    if (filled < m) {
+      int pos = filled++;
+      while (pos > 0 && d < val[pos - 1]) {
+        val[pos] = val[pos - 1];
+        idx[pos] = idx[pos - 1];
+        pos--;
+      }
+      val[pos] = d;
+      idx[pos] = (arma::uword)i;
+    } else if (d < val[m - 1]) {
+      int pos = m - 1;
+      while (pos > 0 && d < val[pos - 1]) {
+        val[pos] = val[pos - 1];
+        idx[pos] = idx[pos - 1];
+        pos--;
+      }
+      val[pos] = d;
+      idx[pos] = (arma::uword)i;
+    }
+  }
+  for (int j = 1; !fallback && j < filled; j++) {
+    if (!(val[j - 1] < val[j])) fallback = true;
+  }
+  if (fallback) {
+    arma::uvec order = arma::sort_index(dist);
+    return order.head(k);
+  }
+  arma::uvec out(k);
+  for (int j = 0; j < k; j++) out(j) = idx[j];
+  return out;
+}
+
 
 // ─── Main training loop ────────────────────────────────────────────────────
 //
@@ -108,6 +164,7 @@ Rcpp::List song_fit_cpp(
   }
 
   arma::uvec data_order = arma::regspace<arma::uvec>(0, n - 1);
+  arma::rowvec diff_buf(D);
 
   for (int epoch = 0; epoch < max_its; epoch++) {
     Rcpp::checkUserInterrupt();
@@ -210,18 +267,19 @@ Rcpp::List song_fit_cpp(
 
       // ── Squared distances to ALL active CVs ──
       // Python: pdists = sq_eucl_opt(X_chunk, W); dist_H = pdists[k]
+      // (diff_buf is preallocated; same arithmetic as a fresh temporary)
       arma::vec dist_H(n_coding);
       for (int j = 0; j < n_coding; j++) {
-        arma::rowvec diff = x - W.row(j);
-        dist_H(j) = arma::dot(diff, diff);
+        diff_buf = x - W.row(j);
+        dist_H(j) = arma::dot(diff_buf, diff_buf);
       }
 
       // ── k-NN ordering derived from dist_H ──
       // Identical result to knn_search_cpp(x, W.rows(0,n_coding-1), nei_len)
       // but avoids a second distance pass and a full copy of the active
-      // codebook on every sample.
-      arma::uvec order = arma::sort_index(dist_H);
-      arma::uvec neilist = order.head(nei_len);
+      // codebook on every sample; nearest_k() is identical to
+      // sort_index(dist_H).head(nei_len).
+      arma::uvec neilist = nearest_k(dist_H, nei_len);
       int b = neilist(0);  // BMU
 
       total_qe += std::sqrt(dist_H(b));
@@ -468,6 +526,7 @@ Rcpp::List song_update_cpp(
   }
 
   arma::uvec data_order = arma::regspace<arma::uvec>(0, n_new - 1);
+  arma::rowvec diff_buf(D);
 
   for (int epoch = 0; epoch < max_its; epoch++) {
     Rcpp::checkUserInterrupt();
@@ -534,13 +593,12 @@ Rcpp::List song_update_cpp(
 
       arma::vec dist_H(n_coding);
       for (int j = 0; j < n_coding; j++) {
-        arma::rowvec diff = x - W.row(j);
-        dist_H(j) = arma::dot(diff, diff);
+        diff_buf = x - W.row(j);
+        dist_H(j) = arma::dot(diff_buf, diff_buf);
       }
 
       // k-NN ordering derived from dist_H (see song_fit_cpp for rationale)
-      arma::uvec order = arma::sort_index(dist_H);
-      arma::uvec neilist = order.head(nei_len);
+      arma::uvec neilist = nearest_k(dist_H, nei_len);
       int b = neilist(0);
 
       total_qe += std::sqrt(dist_H(b));
@@ -666,4 +724,15 @@ Rcpp::List song_update_cpp(
     Rcpp::Named("n_epochs")    = max_its,
     Rcpp::Named("converged")   = false
   );
+}
+
+// Test helper: nearest_k() and the full sort it replaces, as rows 1 and 2
+// (0-indexed). Used by the equality tests in tests/testthat/test-knn.R.
+// [[Rcpp::export]]
+arma::umat nearest_k_check_cpp(const arma::vec& dist, int k) {
+  arma::umat out(2, k);
+  out.row(0) = nearest_k(dist, k).t();
+  arma::uvec order = arma::sort_index(dist);
+  out.row(1) = order.head(k).t();
+  return out;
 }

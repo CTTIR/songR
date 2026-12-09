@@ -21,11 +21,19 @@ batch_knn_search_cpp <- function(X, C, k) {
     .Call(`_songR_batch_knn_search_cpp`, X, C, k)
 }
 
+nearest_sorted_cpp <- function(X, C) {
+    .Call(`_songR_nearest_sorted_cpp`, X, C)
+}
+
 song_fit_cpp <- function(X, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed) {
     .Call(`_songR_song_fit_cpp`, X, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed)
 }
 
 song_update_cpp <- function(X_new, W, Y, adj_in, E_q_in, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed) {
     .Call(`_songR_song_update_cpp`, X_new, W, Y, adj_in, E_q_in, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed)
+}
+
+nearest_k_check_cpp <- function(dist, k) {
+    .Call(`_songR_nearest_k_check_cpp`, dist, k)
 }
 

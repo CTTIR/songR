@@ -17,7 +17,9 @@ Invisible \code{x}.
 \description{
 Prints a concise summary of a \code{"song_model"} object: the class in the
 header line, then the input size, the number of coding vectors and edges,
-the output dimensionality and the number of epochs.
+the output dimensionality and the number of epochs. Non-default dispersion
+settings, stored retention anchors and the outcome of a retention step of
+\code{\link[=update.song_model]{update.song_model()}} follow when present.
 }
 \examples{
 model <- song(as.matrix(iris[, 1:4]), epochs = 5L, seed = 42)
