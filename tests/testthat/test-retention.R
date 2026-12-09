@@ -186,6 +186,15 @@ test_that("retention arguments are validated", {
     expect_error(up(retention = "prototypes", retention_control = value),
                  "retention_control|kl_weight|position_weight|maxiter")
   }
+  one <- m
+  one$C <- m$C[1, , drop = FALSE]
+  one$Y <- m$Y[1, , drop = FALSE]
+  one$E <- m$E[1, 1, drop = FALSE]
+  one$E_s <- m$E_s[1, 1, drop = FALSE]
+  one$adj <- m$adj[1, 1, drop = FALSE]
+  one$E_q <- m$E_q[1]
+  expect_error(update(one, s$new, epochs = 2L, verbose = FALSE, retention = "prototypes"),
+               "at least two coding vectors")
   broken <- song(s$old, epochs = 2L, seed = 1, dispersion = FALSE, verbose = FALSE,
                  retention_anchors = 8L)
   broken$retention_anchors$Y <- broken$retention_anchors$Y[, 1, drop = FALSE]

@@ -153,6 +153,9 @@ update.song_model <- function(object, X_new, epochs = 50L,
     }
     .song_check_anchors(object$retention_anchors, object$D, params$d)
   }
+  if (retention == "prototypes" && nrow(object$C) < 2L) {
+    cli::cli_abort("`retention = \"prototypes\"` needs at least two coding vectors in the model.")
+  }
   if (!.song_scalar(params$epochs) || params$epochs < 1 ||
         params$epochs != trunc(params$epochs)) {
     cli::cli_abort("The stored model has an invalid epoch count.", class = "song_error_model")

@@ -4,6 +4,46 @@ songR audited against the vendored reference (`.archive/SONG-master`,
 Senanayake et al.). Parity is judged on a fidelity ladder, not bit-identity
 (the reference is float32 + numba `fastmath` + dual PRNG streams).
 
+## Reference states
+
+| State | Commit | Fixtures | What songR takes from it |
+|-------|--------|----------|--------------------------|
+| upstream `master` | `1ef8da5` | this directory (`gen_fixtures.py`) | core SONG kernels and training; the `"reference"` dispersion preset |
+| upstream `UMAP_dispersion` | `76c768d` | [`umap_dispersion_76c768d/`](umap_dispersion_76c768d/) (`gen_fixtures_76c768d.py`) | opt-in layout retention; the `"umap_dispersion"` dispersion preset |
+
+`master` remains the reference for the core algorithm: the SONG kernels
+(`train_for_batch_batch`, `train_neighborhood`, `bulk_grow_with_drifters`,
+`embed_batch_epochs`, `sq_eucl_opt`) are identical on both branches.
+
+**Fixture provenance.** The fixtures in this directory were regenerated from
+both checkouts. From `master` 1ef8da5 they reproduce: Tier A distances within
+1.2e-7 (float32), identical argmin, and on the blobs 93 coding vectors with
+coding vectors W within 1.2e-7. From 76c768d they do not (95 coding vectors).
+The 2-D blobs layout regenerated from `master` differs from the stored one
+although W matches, as expected for float32 `fastmath` SGD on another
+platform (stored on Windows x86-64, regenerated on macOS arm64); the Tier B
+test compares only the AMI of the layout.
+
+## Upstream commits since `master` (branch `UMAP_dispersion`)
+
+| Commit | Change upstream | Adopted | Conceptual only | Not adopted (reason) |
+|--------|-----------------|---------|-----------------|----------------------|
+| d9fe9f1 | optional `corrected_PC` input | | | yes: songR has no internal PCA |
+| 34ceb5e | PCA to 50 components by default; `so_steps` 20; batch exponent 10 to 100 | | | yes: would change songR's core defaults (open decision) |
+| 34dbfb2 | single PCA fit; sparse input handling | | | yes: no internal PCA; songR takes dense matrices |
+| 3678120 | `__repr__`; scale-aware growth threshold; `E_q` kept after fit | | `E_q` kept after fit (songR always did, D3) | growth threshold: core default change |
+| bc6c146 | spread factor 0.9; `so_steps` 100; squared error scale | | | yes: core default changes |
+| 3ce02a0 | small-data fixes; dense `.toarray()` fix | tests (small inputs) | | code: songR not affected |
+| f7d9c38 | nearest distances held as int64 (regression) | tests (fractional distances) | | songR uses doubles throughout |
+| 25d6cd4, a7f5cf2 | custom dispersion and its speed-ups | | | yes: reverted upstream in 4c711c8 |
+| 4c711c8 | dispersion back to umap-learn: 11 epochs, lr 0.01, `min_dist` 0.1, raw init + jitter | `"umap_dispersion"` preset | | init and jitter (songR keeps its winsorised init); `mutable_graph` |
+| 70935d9 | baseline tests | as reference tests | | |
+| f1b0699 | PCA fix; `um_lr`, `um_epochs` parameters | `dispersion_control` | | PCA fix: songR not affected |
+| 63b43ba, 00fa006 | profiling; faster exact nearest-prototype search; `np.int` fix | nearest search with tie fall-back (own variant) | | |
+| 1bdd3ab | retention metric definitions | metrics in tests and benchmark | | |
+| 26b20b7 | sample-anchor retention (`retention_source='samples'`) | `update(retention = "samples")`, `song(retention_anchors = )` | | |
+| 76c768d | prototype retention; Gram-form distances; snapshot-restore control | `retention = "prototypes"`, `"restore"` | | Gram distances without exact zeros at ties (deviation R1) |
+
 ## How faithfully does songR reproduce the Python reference?
 
 Layer by layer, against the same inputs (see
@@ -91,10 +131,12 @@ Tests: `tests/testthat/test-reference-parity.R`.
   min_dist=0.1` vs the reference's gentle `11 / 0.01 / 0.001`) so songR's
   more-collapsed raw embedding spreads into the plane — a benchmark-validated
   quality improvement, not a faithful copy. See the dispersed Tier-B section.
-- **PCA front-end**: absent from songR. Negligible — the reference only uses
-  PCA for distances when `D > 100`, and for `D ≤ 100` it is an orthonormal,
-  distance-preserving rotation. Confirmed empirically: COIL-20 (`D=300`, where
-  it would engage) still scores AMI 0.92 in songR.
+- **PCA front-end**: absent from songR. On `master` the reference uses PCA
+  (100 components) for distances only when `D > 100`; on `UMAP_dispersion`
+  (34ceb5e, 34dbfb2) it projects to 50 components whenever `D > 50`, for the
+  neighbourhood search, the transform and the dispersion input. songR trains on
+  the raw features; projecting the input to principal components before
+  `song()` is equivalent and remains the user's choice (benchmark below).
 
 ## Intentional divergences (documented, NOT bugs)
 
@@ -105,8 +147,11 @@ Tests: `tests/testthat/test-reference-parity.R`.
   Tier-B blobs: **none** (ΔAMI 0.000). songR keeps the online semantics as a
   cleaner, equivalent choice.
 - **D3 — no drifter-slot reuse; `E_q` not zeroed after fit.** The reference
-  recycles disconnected ("drifter") node slots and resets `E_q` at the end of
-  `fit`. songR appends new coding vectors and carries `E_q` into `update()`.
+  recycles disconnected ("drifter") node slots and, on `master`, resets `E_q`
+  at the end of `fit` (`UMAP_dispersion` keeps `E_q` since 3678120, as songR
+  always did; it still recycles drifters, except the protected old slots in
+  prototype retention). songR appends new coding vectors and carries `E_q`
+  into `update()`.
   Effect: small coding-vector-count difference (93 vs 86), **ΔAMI = 0.000**.
   *Tracked as a possible future enhancement:* implementing drifter reuse is
   the honest path to a natively reference-matching pre-dispersion embedding
@@ -120,3 +165,83 @@ Tests: `tests/testthat/test-reference-parity.R`.
 
 These are the reasons exact bitwise reproduction is neither targeted nor
 achievable; the algorithm is faithful at Tier A/B.
+
+### Deviations in the opt-in features (76c768d)
+
+- **R1 — exact zeros at ties.** 76c768d computes squared distances with the
+  Gram identity, which leaves rounding residuals between exactly repeated rows;
+  these count as positive distances in the temperature (the median positive
+  squared distance). songR sets exactly repeated rows to zero, as the explicit
+  differences of 26b20b7 do. Anchors that share a coding vector make such ties
+  common in `"samples"` mode: in 200 random trials with ties, 141 gave spurious
+  positive distances and temperatures up to 5.8 % off. Tier A therefore
+  compares against 76c768d without ties and against the exact form with ties.
+- **R2 — raw input space.** Prototype retention refines coding vectors in the
+  raw feature space; 76c768d does so in its PCA space when `D > 50` and maps
+  the change back.
+- **R3 — indices protected by construction.** songR never reuses coding-vector
+  slots, so the old coding vectors keep their indices without an explicit
+  guard (76c768d excludes them from drifter recycling).
+- **R4 — `"restore"` as a mode.** Upstream implements the snapshot restore in
+  a report script as the control condition; songR exposes it as
+  `retention = "restore"`.
+- **R5 — optimiser.** L-BFGS-B via `stats::optim()` with scipy's defaults
+  (10 corrections, `factr = 1e7`, `pgtol = 1e-5`), in double precision;
+  upstream stores the result in float32. `optim()` reports evaluations, not
+  iterations.
+- **R6 — anchors.** Drawn with R's random number stream after training and
+  dispersion (upstream: a separate `RandomState(seed)`), and stored with the
+  coordinates `predict()` gives them.
+- **Dispersion presets.** `"reference"` and `"umap_dispersion"` set the four
+  UMAP values only; songR keeps its winsorised `[0, 10]` initialisation
+  (master scales by the range and back; 76c768d uses the raw layout plus
+  `U(0, 0.001)` jitter).
+
+## Parity with `UMAP_dispersion` 76c768d (opt-in features)
+
+Tests: `tests/testthat/test-reference-parity-76c768d.R`; fixtures and their
+generator: [`umap_dispersion_76c768d/`](umap_dispersion_76c768d/).
+
+### Tier A — deterministic (target ≤ 1e-8) — PASS
+
+| Component | Result |
+|-----------|--------|
+| neighbourhood temperature (2-D and 3-D layouts) | equal to 76c768d and to the exact form within 1e-8 |
+| temperature with exactly repeated rows | equal to the exact 26b20b7 form (R1); 76c768d differs by its Gram residuals |
+| loss, neighbourhood KL, position KL (3 layouts × 4 weight pairs) | within 1e-8 |
+| analytic gradient | within 1e-8 (and against finite differences in `test-retention.R`) |
+| retention metrics (5-NN probe, aligned drift, overlap@15, neighbourhood KL) | within 1e-8 of the Python metric code |
+
+### Tier B — incremental retention, pre-registered bands — 2 of 22 checks FAIL
+
+Scenario, fixed before any run: shared 800×20 blobs, classes 0–3 (400 rows)
+then 4–7 (400 rows); 30 training steps each; `epsilon = 0.9`, spread factor
+0.5, `a, b = 1.577, 0.895`, no dispersion; 128 anchors; seeds 1–5; 80/20
+stratified probe split. Metrics on the old rows (means over seeds):
+
+| mode | old 5-NN acc. songR / ref | drift songR / ref | overlap@15 songR / ref | coding vectors songR / ref |
+|------|---------------------------|-------------------|------------------------|----------------------------|
+| none | 0.917 / 0.872 | 0.352 / 0.641 | **0.514 / 0.161** | 54 → 81 / 56 → 106 |
+| prototypes | 1.000 / 1.000 | 0.0028 / 0.0049 | 0.900 / 0.981 | same |
+| restore | 1.000 / 1.000 | 0.0008 / 0.0047 | 0.987 / 0.986 | same |
+| samples | 0.917 / 0.885 | 0.238 / 0.225 | **0.425 / 0.169** | same |
+
+Pre-registered bands (songR minus reference, seed means): accuracy
+\|Δ\| ≤ 0.10; drift ≤ 0.15 in both and \|Δ\| ≤ 0.10 for prototypes and
+restore, \|Δ\| ≤ 0.30 for none and samples; overlap@15 \|Δ\| ≤ 0.25; and in
+both implementations drift(prototypes, restore, samples) ≤ drift(none).
+All pass except **overlap@15 for none (\|Δ\| = 0.35) and samples
+(\|Δ\| = 0.26)**. The bands were not widened; the test reports these two
+failures when run with `NOT_CRAN=true`.
+
+Analysis. Both failures concern the baseline update, not the retention code:
+`"none"` and `"samples"` leave the coding vectors as the update trained them.
+The reference grows almost twice as many new coding vectors in the update
+(+50 against +27; its growth threshold is scale-aware since 3678120) and
+recycles drifter slots (D3), so more old rows are reassigned and their 15
+nearest neighbours change more (seed SD 0.014). songR keeps more old rows on
+their coding vectors; its overlap varies more between seeds (SD 0.16). The
+retention modes themselves agree: prototype and restore retention keep the
+old layout in both implementations (drift below 0.005, overlap 0.90–0.99).
+Whether to accept a documented, wider overlap band for the baseline, or to
+revisit D3 and the growth threshold, is an open decision.
