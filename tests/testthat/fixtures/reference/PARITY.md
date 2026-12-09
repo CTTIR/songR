@@ -246,6 +246,14 @@ old layout in both implementations (drift below 0.005, overlap 0.90–0.99).
 Whether to accept a documented, wider overlap band for the baseline, or to
 revisit D3 and the growth threshold, is an open decision.
 
+The baseline results sit at the band edges and depend on the platform's
+floating-point paths (songR's own results are deterministic per platform,
+but not identical across platforms). The figures above are from macOS arm64.
+On GitHub Actions (Ubuntu, R release) the same test fails overlap@15 for
+"none" (\|Δ\| = 0.348) and drift for "none" (\|Δ\| = 0.320 against 0.30),
+while overlap@15 for "samples" passes; the coverage build fails the two
+overlap checks (0.36 and 0.273). All other checks pass on every platform.
+
 ## Benchmark against both reference states (December 2026)
 
 Stratified 5000-row samples of MNIST and Fashion-MNIST (raw pixels / 255) and
