@@ -18,7 +18,7 @@
 # ||a||^2 + ||b||^2 - 2 a.b, clamped at zero.
 # adapted: rows that are exactly identical get an exact zero. The Gram
 # identity leaves rounding residuals at exact ties, which would otherwise count
-# as positive distances in .song_neighbourhood_temperature(); the explicit
+# as positive distances in .song_neighbour_temperature(); the explicit
 # differences used by 26b20b7 are exact there.
 .song_sq_dist <- function(P) {
   norms <- rowSums(P * P)
@@ -38,7 +38,7 @@
 # the median of the positive pairwise squared distances of the reference
 # layout, or 1 when there is none. It stays fixed during an optimisation, so a
 # change of scale cannot silently change the objective.
-.song_neighbourhood_temperature <- function(P) {
+.song_neighbour_temperature <- function(P) {
   D <- .song_sq_dist(P)
   d <- D[upper.tri(D)]
   d <- d[d > 0]
@@ -67,7 +67,8 @@
         !.song_scalar(temperature) || temperature <= 0 ||
         !.song_scalar(kl_weight) || kl_weight < 0 ||
         !.song_scalar(position_weight) || position_weight < 0) {
-    cli::cli_abort("Invalid retention objective: need >= 2 reference rows, a positive temperature and non-negative weights.")
+    cli::cli_abort(paste("Invalid retention objective: need >= 2 reference rows,",
+                         "a positive temperature and non-negative weights."))
   }
   n <- nrow(reference)
   d_ref <- .song_sq_dist(reference)
@@ -104,13 +105,15 @@
 # (pgtol). optim() reports evaluation counts, not iterations.
 .song_lbfgs <- function(start, objective, maxiter) {
   shape <- dim(start)
-  cache <- new.env(parent = emptyenv())
+  # optim() calls fn and gr separately at the same point; evaluate once.
+  last_par <- NULL
+  last_value <- NULL
   value_at <- function(par) {
-    if (!identical(par, cache$par)) {
-      cache$value <- objective(matrix(par, shape[1L], shape[2L]))
-      cache$par <- par
+    if (!identical(par, last_par)) {
+      last_value <<- objective(matrix(par, shape[1L], shape[2L]))
+      last_par <<- par
     }
-    cache$value
+    last_value
   }
   before <- objective(start)$loss
   fit <- stats::optim(
@@ -131,7 +134,7 @@
 # Optimise rows towards a reference layout (one space of "prototypes").
 # upstream 76c768d song/song.py SONG._optimize_prototype_space().
 .song_retain_space <- function(current, reference, control) {
-  temperature <- .song_neighbourhood_temperature(reference)
+  temperature <- .song_neighbour_temperature(reference)
   objective <- .song_retention_objective(reference, temperature,
                                          control$kl_weight, control$position_weight)
   fit <- .song_lbfgs(current, objective, control$maxiter)
@@ -148,8 +151,8 @@
   }
   if (!is.character(retention) || length(retention) != 1L || is.na(retention) ||
         !retention %in% .song_retention_modes) {
-    modes <- .song_retention_modes
-    cli::cli_abort("`retention` must be one of {.val {modes}}.", call = call)
+    cli::cli_abort("`retention` must be one of {.val {(.song_retention_modes)}}.",
+                   call = call)
   }
   retention
 }
@@ -270,7 +273,7 @@
     nearest <- batch_knn_search_cpp(anchors$X, result$C, 1L)[, 1L] + 1L
     affected <- sort(unique(nearest))
     inverse <- match(nearest, affected)
-    temperature <- .song_neighbourhood_temperature(anchors$Y)
+    temperature <- .song_neighbour_temperature(anchors$Y)
     anchor_objective <- .song_retention_objective(
       anchors$Y, temperature, control$kl_weight, control$position_weight
     )

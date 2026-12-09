@@ -30,15 +30,15 @@ test_that("squared distances are exact at ties and non-negative", {
 test_that("temperature is the median positive squared distance", {
   P <- rbind(c(0, 0), c(1, 0), c(0, 2), c(0, 2))
   # positive pairs: 1, 4, 4, 5, 5 -> median 4 (the tie contributes nothing)
-  expect_identical(songR:::.song_neighbourhood_temperature(P), 4)
-  expect_identical(songR:::.song_neighbourhood_temperature(rbind(c(1, 1), c(1, 1))), 1)
+  expect_identical(songR:::.song_neighbour_temperature(P), 4)
+  expect_identical(songR:::.song_neighbour_temperature(rbind(c(1, 1), c(1, 1))), 1)
 })
 
 test_that("retention gradient matches finite differences", {
   set.seed(2)
   ref <- matrix(stats::rnorm(16), 8, 2)
   cur <- ref + matrix(stats::rnorm(16, sd = 0.3), 8, 2)
-  t <- songR:::.song_neighbourhood_temperature(ref)
+  t <- songR:::.song_neighbour_temperature(ref)
   for (w in list(c(1, 0), c(0, 1), c(0.6, 0.4))) {
     f <- songR:::.song_retention_objective(ref, t, w[1], w[2])
     g <- f(cur)$gradient
