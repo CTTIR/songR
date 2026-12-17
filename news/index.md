@@ -9,6 +9,15 @@ updated and projected with default arguments are bit-identical to songR
 
 ### Layout retention for incremental updates
 
+- `update(..., update_strategy = "umap_dispersion")` selects the chunked
+  update schedule from 76c768d with a scale-aware threshold. It
+  completes each growth round, so graph memory can be higher than with
+  the default `"online"` strategy. The incremental parity test uses this
+  schedule across all four modes with the original 22 criteria. The
+  online strategy still gives higher neighbourhood overlap than the
+  reference for the unretained update. Both comparisons are recorded in
+  `PARITY.md`.
+
 - [`update()`](https://rdrr.io/r/stats/update.html) gains
   `retention = c("none", "prototypes", "samples", "restore")` and
   `retention_control = list(kl_weight, position_weight, maxiter)`. After
@@ -20,9 +29,11 @@ updated and projected with default arguments are bit-identical to songR
   and coordinates exactly (the control condition). The default `"none"`
   is the update as before. Diagnostics are returned in
   `retention_result`.
+
 - [`song()`](https://cttir.github.io/songR/reference/song.md) gains
   `retention_anchors` (default 0) to store anchor rows for
   `retention = "samples"`. Such models contain raw training rows.
+
 - [`print()`](https://rdrr.io/r/base/print.html) and
   [`summary()`](https://rdrr.io/r/base/summary.html) report stored
   anchors and the outcome of a retention step.

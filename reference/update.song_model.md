@@ -21,7 +21,8 @@ update(
   feature_manifest = NULL,
   seed = NULL,
   retention = c("none", "prototypes", "samples", "restore"),
-  retention_control = NULL
+  retention_control = NULL,
+  update_strategy = "online"
 )
 ```
 
@@ -82,6 +83,14 @@ update(
   non-negative and not both zero; `maxiter` is the iteration limit of
   the L-BFGS-B optimisation.
 
+- update_strategy:
+
+  `"online"` (default) uses the current coding vectors for every row and
+  caps growth at `ceiling(1.5 * m)`, where `m` is the number of coding
+  vectors before this update. `"umap_dispersion"` uses the update
+  schedule of the upstream branch at 76c768d, described below. Choose
+  the strategy separately on each call.
+
 ## Value
 
 An updated `"song_model"` object with grown codebook incorporating the
@@ -112,6 +121,17 @@ An update continues the core SONG training from the stored coordinates
 and does not repeat the UMAP dispersion step of
 [`song()`](https://cttir.github.io/songR/reference/song.md); the
 returned coordinates are those of the continued training.
+
+With `update_strategy = "umap_dispersion"`, neighbour searches use a
+snapshot of the coding vectors for each chunk (100 rows in the first
+epoch, 1000 thereafter). The growth threshold uses the squared median
+distance to the mean of the new data. Growth can start while there are
+at most `floor(1.5 * m)` vectors and completes the whole round. This
+allows up to `2 * floor(1.5 * m)` vectors. Graph memory grows
+quadratically with this count. As with online updates, the limit in
+[`song()`](https://cttir.github.io/songR/reference/song.md) applies only
+to the initial fit. Both strategies use raw features, append new vectors
+without recycling slots, and support all four retention modes.
 
 ## Layout retention
 

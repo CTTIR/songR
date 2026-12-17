@@ -73,7 +73,8 @@ object is unchanged; use <code><a href="predict.song_model.html">predict.song_mo
 <span>  feature_manifest <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  retention <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"prototypes"</span>, <span class="st">"samples"</span>, <span class="st">"restore"</span><span class="op">)</span>,</span>
-<span>  retention_control <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  retention_control <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  update_strategy <span class="op">=</span> <span class="st">"online"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -132,6 +133,14 @@ number stream.</p></dd>
 non-negative and not both zero; <code>maxiter</code> is the iteration limit of the
 L-BFGS-B optimisation.</p></dd>
 
+
+<dt id="arg-update-strategy">update_strategy<a class="anchor" aria-label="anchor" href="#arg-update-strategy"></a></dt>
+<dd><p><code>"online"</code> (default) uses the current coding vectors
+for every row and caps growth at <code>ceiling(1.5 * m)</code>, where <code>m</code> is the
+number of coding vectors before this update. <code>"umap_dispersion"</code> uses
+the update schedule of the upstream branch at 76c768d, described below.
+Choose the strategy separately on each call.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -160,6 +169,15 @@ establish cell contact or physical spatial distance.</p>
 <p>An update continues the core SONG training from the stored coordinates and
 does not repeat the UMAP dispersion step of <code><a href="song.html">song()</a></code>; the returned
 coordinates are those of the continued training.</p>
+<p>With <code>update_strategy = "umap_dispersion"</code>, neighbour searches use a
+snapshot of the coding vectors for each chunk (100 rows in the first
+epoch, 1000 thereafter). The growth threshold uses the squared median
+distance to the mean of the new data. Growth can start while there are
+at most <code>floor(1.5 * m)</code> vectors and completes the whole round. This
+allows up to <code>2 * floor(1.5 * m)</code> vectors. Graph memory grows quadratically
+with this count. As with online updates, the limit in <code><a href="song.html">song()</a></code> applies
+only to the initial fit. Both strategies use raw features, append new
+vectors without recycling slots, and support all four retention modes.</p>
     </div>
     <div class="section level2">
     <h2 id="layout-retention">Layout retention<a class="anchor" aria-label="anchor" href="#layout-retention"></a></h2>
