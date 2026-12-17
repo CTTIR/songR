@@ -218,3 +218,34 @@ test_that("retained models survive saveRDS/readRDS and further updates", {
   expect_identical(a, b)
   expect_output(summary(a), "Retention: samples")
 })
+
+test_that("the reference update takes distance snapshots and completes growth rounds", {
+  x <- as.matrix(iris[1:30, 1:4])
+  base <- song(x, epochs = 1L, seed = 4L, dispersion = FALSE, verbose = FALSE)
+  batch <- round(x[rep(1L, 101L), , drop = FALSE] * 2) / 2
+  up <- function(model, ..., epochs = 1L) {
+    update(model, batch, seed = 3L, epochs = epochs, verbose = FALSE, ...)
+  }
+  expect_identical(up(base), up(base, update_strategy = "online"))
+  for (bad in list(NA_character_, c("online", "umap_dispersion"), "umap", 1, NULL)) {
+    expect_error(up(base, update_strategy = bad), "update_strategy")
+  }
+
+  # The first 100 identical rows see the original distance. With alpha = 1
+  # the winning vector reaches the row before the final one-row chunk.
+  u <- up(base, update_strategy = "umap_dispersion")
+  dist2 <- rowSums(sweep(base$C, 2L, batch[1L, ], "-")^2)
+  expect_gt(min(dist2), 0)
+  expect_equal(sum(u$E_q - base$E_q), 100 * min(dist2))
+  expect_identical(u$parameters$update_strategy, "umap_dispersion")
+  expect_identical(up(u), up(u, update_strategy = "online"))
+  expect_null(up(u)$parameters$update_strategy)
+
+  # Zero radius gives a zero growth threshold. All unit self-edges qualify.
+  m <- nrow(base$C)
+  grown <- up(base, update_strategy = "umap_dispersion", epochs = 2L)
+  expect_identical(nrow(grown$C), 2L * m)
+  expect_lte(nrow(up(base, epochs = 2L)$C), ceiling(1.5 * m))
+  expect_identical(grown$embedding, predict(grown, batch))
+  expect_identical(grown, up(base, update_strategy = "umap_dispersion", epochs = 2L))
+})

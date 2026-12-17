@@ -471,7 +471,7 @@ Rcpp::List song_fit_cpp(
 //
 // Mirrors Python's fit() with self.trained = True.
 // Continues training on new data using existing W, Y, adj, E_q.
-// Allows further growth up to max_prototypes * 1.5 (Python: prot_inc_portion).
+// Growth is capped per vector online and per round in the 76c768d strategy.
 //
 // [[Rcpp::export]]
 Rcpp::List song_update_cpp(
@@ -493,7 +493,8 @@ Rcpp::List song_update_cpp(
     int max_prototypes,
     double lr_sigma,
     bool verbose,
-    int seed
+    int seed,
+    bool chunked = false
 ) {
   int n_new  = X_new.n_rows;
   int D      = X_new.n_cols;
@@ -501,6 +502,19 @@ Rcpp::List song_update_cpp(
   (void)seed;
 
   double theta_g = -std::log((double)D) * std::log(spread_factor);
+
+  // SONG 76c768d uses the squared median distance to the update mean
+  // as its error scale. Work in raw feature space as in the initial fit.
+  if (chunked) {
+    arma::rowvec centre = arma::mean(X_new, 0);
+    arma::vec radius(n_new);
+    for (int i = 0; i < n_new; ++i) {
+      radius(i) = arma::norm(X_new.row(i) - centre, 2);
+    }
+    const double scale = arma::median(radius);
+    theta_g = -D * std::log(spread_factor) * scale * scale;
+    if (!std::isfinite(theta_g)) Rcpp::stop("Nonfinite growth threshold; rescale the input.");
+  }
 
   // Expand capacity
   int capacity = std::max(max_prototypes + 200, n_coding + 500);
@@ -521,32 +535,36 @@ Rcpp::List song_update_cpp(
   arma::vec batch_sizes(max_its);
   for (int i = 0; i < max_its; i++) {
     double sratio = (max_its > 1) ? (double)i / (max_its - 1) : 1.0;
-    batch_sizes(i) = (double)(n_new - min_batch) * std::pow(sratio, 10.0)
+    batch_sizes(i) = (double)(n_new - min_batch) * std::pow(sratio, chunked ? 100.0 : 10.0)
                      + (double)min_batch;
   }
 
   arma::uvec data_order = arma::regspace<arma::uvec>(0, n_new - 1);
   arma::rowvec diff_buf(D);
+  arma::mat snapshot;
 
   for (int epoch = 0; epoch < max_its; epoch++) {
     Rcpp::checkUserInterrupt();
 
-    // Bulk growth
-    if (epoch > 0 && n_coding < max_prototypes) {
+    // 76c768d checks the target before each round, then processes the
+    // whole list. At most one new vector per active vector can be added.
+    if (epoch > 0 && (chunked ? n_coding <= max_prototypes : n_coding < max_prototypes)) {
       std::vector<int> growing;
       for (int b = 0; b < n_coding; b++) {
         if (E_q(b) >= theta_g) growing.push_back(b);
       }
       for (size_t gi = 0; gi < growing.size(); gi++) {
-        if (n_coding >= max_prototypes) break;
+        if (!chunked && n_coding >= max_prototypes) break;
         int b = growing[gi];
         std::vector<int> closests;
         for (int j = 0; j < n_coding; j++) {
-          if (j != b && adj(b, j) == 1.0) closests.push_back(j);
+          // A unit self-edge participates in the reference mean and error reset.
+          if ((chunked || j != b) && adj(b, j) == 1.0) closests.push_back(j);
         }
         if (closests.empty()) continue;
         if (n_coding >= capacity) {
-          int new_cap = capacity + std::max(capacity / 2, 200);
+          // Only the chunked strategy can exceed the initial allocation.
+          int new_cap = std::min(2 * max_prototypes, capacity + std::max(capacity / 2, 200));
           arma::mat na2 = arma::zeros<arma::mat>(new_cap, new_cap);
           na2.submat(0, 0, capacity - 1, capacity - 1) = adj;
           adj = na2;
@@ -574,7 +592,9 @@ Rcpp::List song_update_cpp(
           adj(nw, closests[ci]) = 1.0;
           adj(closests[ci], nw) = 0.0;
           adj(b, closests[ci]) = 0.0;
-          adj(closests[ci], b) = 0.0;
+          // The reference clears outgoing edges only. Its reverse-edge
+          // assignment operates on a NumPy advanced-indexing copy.
+          if (!chunked) adj(closests[ci], b) = 0.0;
           E_q(closests[ci]) = 0.0;
         }
         n_coding++;
@@ -582,18 +602,25 @@ Rcpp::List song_update_cpp(
     }
 
     data_order = arma::shuffle(data_order);
-    int batch_size = std::min((int)std::round(batch_sizes(epoch)), n_new);
+    int batch_size = std::min(static_cast<int>(chunked ? batch_sizes(epoch) :
+                                              std::round(batch_sizes(epoch))), n_new);
+    const int chunk_size = chunked ? (epoch == 0 ? 100 : 1000) : batch_size;
     double so_lr = lrst * so_rate((double)epoch / (double)max_its, lr_sigma);
     int nei_len = std::min(im_neix, n_coding);
     double total_qe = 0.0;
 
     for (int ki = 0; ki < batch_size; ki++) {
+      // Cache the codebook instead of a potentially large distance matrix.
+      // Assignments use this snapshot while learning updates W in place.
+      const int offset = chunked ? ki % chunk_size : ki;
+      if (chunked && offset == 0) snapshot = W.head_rows(n_coding);
+      const arma::mat& search = chunked ? snapshot : W;
       int sample_idx = data_order(ki);
       arma::rowvec x = X_new.row(sample_idx);
 
       arma::vec dist_H(n_coding);
       for (int j = 0; j < n_coding; j++) {
-        diff_buf = x - W.row(j);
+        diff_buf = x - search.row(j);
         dist_H(j) = arma::dot(diff_buf, diff_buf);
       }
 
@@ -631,8 +658,9 @@ Rcpp::List song_update_cpp(
       }
 
       // Embedding
-      double tau = ((double)epoch * batch_size + ki)
-                 / ((double)max_its * batch_size);
+      const int length = chunked ? std::min(chunk_size, batch_size - (ki - offset)) : batch_size;
+      double tau = ((double)epoch * length + offset)
+                 / ((double)max_its * length);
       double lr = std::max(1.0 - tau, 0.0);
       arma::rowvec y_b(d_out);
       for (int di = 0; di < d_out; di++) y_b(di) = Y(b, di);

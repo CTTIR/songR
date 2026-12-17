@@ -9,7 +9,7 @@ Senanayake et al.). Parity is judged on a fidelity ladder, not bit-identity
 | State | Commit | Fixtures | What songR takes from it |
 |-------|--------|----------|--------------------------|
 | upstream `master` | `1ef8da5` | this directory (`gen_fixtures.py`) | core SONG kernels and training; the `"reference"` dispersion preset |
-| upstream `UMAP_dispersion` | `76c768d` | [`umap_dispersion_76c768d/`](umap_dispersion_76c768d/) (`gen_fixtures_76c768d.py`) | opt-in layout retention; the `"umap_dispersion"` dispersion preset |
+| upstream `UMAP_dispersion` | `76c768d` | [`umap_dispersion_76c768d/`](umap_dispersion_76c768d/) (`gen_fixtures_76c768d.py`) | opt-in incremental training and layout retention, plus the `"umap_dispersion"` dispersion preset |
 
 `master` remains the reference for the core algorithm: the SONG kernels
 (`train_for_batch_batch`, `train_neighborhood`, `bulk_grow_with_drifters`,
@@ -29,10 +29,10 @@ test compares only the AMI of the layout.
 | Commit | Change upstream | Adopted | Conceptual only | Not adopted (reason) |
 |--------|-----------------|---------|-----------------|----------------------|
 | d9fe9f1 | optional `corrected_PC` input | | | yes: songR has no internal PCA |
-| 34ceb5e | PCA to 50 components by default; `so_steps` 20; batch exponent 10 to 100 | | | yes: would change songR's core defaults (open decision) |
+| 34ceb5e | PCA to 50 components by default; `so_steps` 20; batch exponent 10 to 100 | exponent 100 for opt-in chunked updates | | PCA and default changes |
 | 34dbfb2 | single PCA fit; sparse input handling | | | yes: no internal PCA; songR takes dense matrices |
-| 3678120 | `__repr__`; scale-aware growth threshold; `E_q` kept after fit | | `E_q` kept after fit (songR always did, D3) | growth threshold: core default change |
-| bc6c146 | spread factor 0.9; `so_steps` 100; squared error scale | | | yes: core default changes |
+| 3678120 | `__repr__`; scale-aware growth threshold; `E_q` kept after fit | scale-aware threshold for opt-in chunked updates | `E_q` kept after fit (songR always did, D3) | default training unchanged |
+| bc6c146 | spread factor 0.9; `so_steps` 100; squared error scale | squared error scale for opt-in chunked updates | | core default changes |
 | 3ce02a0 | small-data fixes; dense `.toarray()` fix | tests (small inputs) | | code: songR not affected |
 | f7d9c38 | nearest distances held as int64 (regression) | tests (fractional distances) | | songR uses doubles throughout |
 | 25d6cd4, a7f5cf2 | custom dispersion and its speed-ups | | | yes: reverted upstream in 4c711c8 |
@@ -145,7 +145,7 @@ Tests: `tests/testthat/test-reference-parity.R`.
   sample-by-sample, so later samples in a chunk use *stale* distances. songR
   recomputes distances fresh for every sample (online). Measured effect on the
   Tier-B blobs: **none** (ΔAMI 0.000). songR keeps the online semantics as a
-  cleaner, equivalent choice.
+  default. The opt-in update strategy below uses chunk snapshots.
 - **D3 — no drifter-slot reuse; `E_q` not zeroed after fit.** The reference
   recycles disconnected ("drifter") node slots and, on `master`, resets `E_q`
   at the end of `fit` (`UMAP_dispersion` keeps `E_q` since 3678120, as songR
@@ -212,7 +212,38 @@ generator: [`umap_dispersion_76c768d/`](umap_dispersion_76c768d/).
 | analytic gradient | within 1e-8 (and against finite differences in `test-retention.R`) |
 | retention metrics (5-NN probe, aligned drift, overlap@15, neighbourhood KL) | within 1e-8 of the Python metric code |
 
-### Tier B — incremental retention, pre-registered bands — 2 of 22 checks FAIL
+### Tier B — incremental retention, pre-registered bands
+
+The parity test now runs `update(..., update_strategy = "umap_dispersion")`
+for all four modes. This changes how the update trains. The initial fit,
+data, seeds, retention settings, Python fixtures and all 22 acceptance
+criteria are unchanged. The original comparison with the online default
+remains below.
+
+**Chunked update.** Following `SONG.fit()` at 76c768d, distances are
+evaluated against a snapshot per chunk (100 rows in the first epoch, then
+1000) and the embedding learning rate uses the position within that chunk.
+The growth threshold is `-D * log(spread_factor) * median(radius)^2`,
+where each radius is the distance from an update row to the update mean.
+A growth round includes strong self-edges in means and error resets,
+clears outgoing links, and finishes all eligible splits before the target
+is checked again. The target is `floor(1.5 * m)` for the current number
+`m` of vectors at the start of the update. The reference increments its
+previous nominal target. Here both targets are 81. songR still trains in
+raw features and preserves old vector indices (D3, R2, R3).
+
+Means on Linux x86-64, R 4.6.2, compiled separately with GCC and Clang.
+The chunked update passes all 22 checks on the shared scenario.
+
+| mode | old 5-NN acc. songR / ref | drift songR / ref | overlap@15 songR / ref | coding vectors songR / ref |
+|------|---------------------------|-------------------|------------------------|----------------------------|
+| none | 0.860 / 0.872 | 0.598 / 0.641 | 0.149 / 0.161 | 54 → 108 / 56 → 106 |
+| prototypes | 1.000 / 1.000 | 0.0024 / 0.0049 | 0.902 / 0.981 | same |
+| restore | 1.000 / 1.000 | 0.0003 / 0.0047 | 0.992 / 0.986 | same |
+| samples | 0.888 / 0.885 | 0.318 / 0.225 | 0.154 / 0.169 | same |
+
+**Original online comparison.** The default update still fails two
+of 22 checks against the chunked reference in the following run.
 
 Scenario, fixed before any run: shared 800×20 blobs, classes 0–3 (400 rows)
 then 4–7 (400 rows); 30 training steps each; `epsilon = 0.9`, spread factor
@@ -231,8 +262,7 @@ Pre-registered bands (songR minus reference, seed means): accuracy
 restore, \|Δ\| ≤ 0.30 for none and samples; overlap@15 \|Δ\| ≤ 0.25; and in
 both implementations drift(prototypes, restore, samples) ≤ drift(none).
 All pass except **overlap@15 for none (\|Δ\| = 0.35) and samples
-(\|Δ\| = 0.26)**. The bands were not widened; the test reports these two
-failures when run with `NOT_CRAN=true`.
+(\|Δ\| = 0.26)**. These were the original failures with `NOT_CRAN=true`.
 
 Analysis. Both failures concern the baseline update, not the retention code:
 `"none"` and `"samples"` leave the coding vectors as the update trained them.
@@ -243,15 +273,17 @@ nearest neighbours change more (seed SD 0.014). songR keeps more old rows on
 their coding vectors; its overlap varies more between seeds (SD 0.16). The
 retention modes themselves agree: prototype and restore retention keep the
 old layout in both implementations (drift below 0.005, overlap 0.90–0.99).
-Whether to accept a documented, wider overlap band for the baseline, or to
-revisit D3 and the growth threshold, is an open decision.
+In a separate Linux run, changing only the update threshold left mean
+overlap for `"none"` at 0.517. Using chunk snapshots for the update
+without changing the original hard growth limit brought it down to 0.140.
+The observed gap cannot be attributed to growth alone.
 
 The baseline results sit at the band edges and depend on the platform's
 floating-point paths (songR's own results are deterministic per platform,
-but not identical across platforms). The figures above are from macOS arm64.
-On GitHub Actions (Ubuntu, R release) the same test fails overlap@15 for
+but not identical across platforms). The original online table is from macOS arm64.
+On GitHub Actions (Ubuntu, R release) the original test failed overlap@15 for
 "none" (\|Δ\| = 0.348) and drift for "none" (\|Δ\| = 0.320 against 0.30),
-while overlap@15 for "samples" passes; the coverage build fails the two
+while overlap@15 for "samples" passed. The coverage build failed the two
 overlap checks (0.36 and 0.273). All other checks pass on every platform.
 
 ## Benchmark against both reference states (December 2026)

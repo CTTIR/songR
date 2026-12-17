@@ -14,7 +14,8 @@
   feature_manifest = NULL,
   seed = NULL,
   retention = c("none", "prototypes", "samples", "restore"),
-  retention_control = NULL
+  retention_control = NULL,
+  update_strategy = "online"
 )
 }
 \arguments{
@@ -49,6 +50,12 @@ number stream.}
 \code{retention = "prototypes"} and \code{"samples"}. The weights must be
 non-negative and not both zero; \code{maxiter} is the iteration limit of the
 L-BFGS-B optimisation.}
+
+\item{update_strategy}{\code{"online"} (default) uses the current coding vectors
+for every row and caps growth at \code{ceiling(1.5 * m)}, where \code{m} is the
+number of coding vectors before this update. \code{"umap_dispersion"} uses
+the update schedule of the upstream branch at 76c768d, described below.
+Choose the strategy separately on each call.}
 }
 \value{
 An updated \code{"song_model"} object with grown codebook
@@ -82,6 +89,16 @@ establish cell contact or physical spatial distance.
 An update continues the core SONG training from the stored coordinates and
 does not repeat the UMAP dispersion step of \code{\link[=song]{song()}}; the returned
 coordinates are those of the continued training.
+
+With \code{update_strategy = "umap_dispersion"}, neighbour searches use a
+snapshot of the coding vectors for each chunk (100 rows in the first
+epoch, 1000 thereafter). The growth threshold uses the squared median
+distance to the mean of the new data. Growth can start while there are
+at most \code{floor(1.5 * m)} vectors and completes the whole round. This
+allows up to \code{2 * floor(1.5 * m)} vectors. Graph memory grows quadratically
+with this count. As with online updates, the limit in \code{\link[=song]{song()}} applies
+only to the initial fit. Both strategies use raw features, append new
+vectors without recycling slots, and support all four retention modes.
 }
 \section{Layout retention}{
 

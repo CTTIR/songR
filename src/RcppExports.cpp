@@ -111,8 +111,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // song_update_cpp
-Rcpp::List song_update_cpp(const arma::mat& X_new, arma::mat W, arma::mat Y, arma::mat adj_in, arma::vec E_q_in, int d_out, int im_neix, double epsilon, int max_its, double lrst, double a_param, double b_param, double spread_factor, int ns_rate, double min_strength, int max_prototypes, double lr_sigma, bool verbose, int seed);
-RcppExport SEXP _songR_song_update_cpp(SEXP X_newSEXP, SEXP WSEXP, SEXP YSEXP, SEXP adj_inSEXP, SEXP E_q_inSEXP, SEXP d_outSEXP, SEXP im_neixSEXP, SEXP epsilonSEXP, SEXP max_itsSEXP, SEXP lrstSEXP, SEXP a_paramSEXP, SEXP b_paramSEXP, SEXP spread_factorSEXP, SEXP ns_rateSEXP, SEXP min_strengthSEXP, SEXP max_prototypesSEXP, SEXP lr_sigmaSEXP, SEXP verboseSEXP, SEXP seedSEXP) {
+Rcpp::List song_update_cpp(const arma::mat& X_new, arma::mat W, arma::mat Y, arma::mat adj_in, arma::vec E_q_in, int d_out, int im_neix, double epsilon, int max_its, double lrst, double a_param, double b_param, double spread_factor, int ns_rate, double min_strength, int max_prototypes, double lr_sigma, bool verbose, int seed, bool chunked);
+RcppExport SEXP _songR_song_update_cpp(SEXP X_newSEXP, SEXP WSEXP, SEXP YSEXP, SEXP adj_inSEXP, SEXP E_q_inSEXP, SEXP d_outSEXP, SEXP im_neixSEXP, SEXP epsilonSEXP, SEXP max_itsSEXP, SEXP lrstSEXP, SEXP a_paramSEXP, SEXP b_paramSEXP, SEXP spread_factorSEXP, SEXP ns_rateSEXP, SEXP min_strengthSEXP, SEXP max_prototypesSEXP, SEXP lr_sigmaSEXP, SEXP verboseSEXP, SEXP seedSEXP, SEXP chunkedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -135,7 +135,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type lr_sigma(lr_sigmaSEXP);
     Rcpp::traits::input_parameter< bool >::type verbose(verboseSEXP);
     Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
-    rcpp_result_gen = Rcpp::wrap(song_update_cpp(X_new, W, Y, adj_in, E_q_in, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed));
+    Rcpp::traits::input_parameter< bool >::type chunked(chunkedSEXP);
+    rcpp_result_gen = Rcpp::wrap(song_update_cpp(X_new, W, Y, adj_in, E_q_in, d_out, im_neix, epsilon, max_its, lrst, a_param, b_param, spread_factor, ns_rate, min_strength, max_prototypes, lr_sigma, verbose, seed, chunked));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -160,7 +161,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_songR_batch_knn_search_cpp", (DL_FUNC) &_songR_batch_knn_search_cpp, 3},
     {"_songR_nearest_sorted_cpp", (DL_FUNC) &_songR_nearest_sorted_cpp, 2},
     {"_songR_song_fit_cpp", (DL_FUNC) &_songR_song_fit_cpp, 15},
-    {"_songR_song_update_cpp", (DL_FUNC) &_songR_song_update_cpp, 19},
+    {"_songR_song_update_cpp", (DL_FUNC) &_songR_song_update_cpp, 20},
     {"_songR_nearest_k_check_cpp", (DL_FUNC) &_songR_nearest_k_check_cpp, 2},
     {NULL, NULL, 0}
 };

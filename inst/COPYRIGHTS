@@ -20,6 +20,9 @@ original author. Parts adapted from that implementation:
   (src/song_core.cpp, src/knn.cpp): song/song.py and song/util.py, branch
   master at 1ef8da5; deviations D1, D3 and D4 are listed in
   tests/testthat/fixtures/reference/PARITY.md.
+- Opt-in chunk schedule, growth threshold and growth rounds for
+  incremental training (src/song_core.cpp) follow song/song.py and
+  song/util.py, branch UMAP_dispersion at 76c768d.
 - Dispersion presets "reference" and "umap_dispersion"
   (R/dispersion-control.R): parameter values of song/song.py, master at
   1ef8da5 and branch UMAP_dispersion at 76c768d.

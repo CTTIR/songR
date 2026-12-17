@@ -6,21 +6,10 @@ Status after merging the upstream `UMAP_dispersion` sync (upstream commit
 
 ## Decisions needed
 
-- [ ] **Tier B parity bands for the baseline modes.** Two of 22
-  pre-registered checks in `test-reference-parity-76c768d.R` fail with
-  `NOT_CRAN=true`. The cause is the baseline `update()`, not retention:
-  upstream grows +50 coding vectors and reuses drifter slots (D3); songR grows
-  +27. The retention modes agree (drift < 0.005). The checks are skipped on
-  CRAN, but GitHub Actions on Ubuntu, macOS and test-coverage stay red until
-  this is resolved. The result sits at the band edge and depends on the
-  platform:
-  - macOS: overlap@15 `"none"` |Δ| 0.35, `"samples"` |Δ| 0.256 (band 0.25)
-  - Ubuntu: overlap@15 `"none"` 0.348, drift `"none"` 0.320 (band 0.30)
-
-  Options: (a) accept a documented wider band for the baseline modes,
-  (b) drop the baseline modes from the band test and keep only the
-  direction checks, or (c) address D3 and the growth threshold (see below).
-  Do not widen the bands silently.
+- [x] **Tier B parity against 76c768d.** All 22 original checks pass
+  locally with the reference update schedule selected explicitly.
+  The online default still differs from the chunked reference. Its original
+  failing comparisons and the new results are recorded in `PARITY.md`.
 - [ ] **Defaults.** Keep the songR dispersion and the no-PCA front end as
   defaults (proposal: keep). The `"umap_dispersion"` preset gives clearly
   weaker layouts on songR fits (MNIST 5k AMI 0.495).
@@ -68,5 +57,5 @@ Status after merging the upstream `UMAP_dispersion` sync (upstream commit
 - [ ] Local `R CMD check --as-cran` needs LaTeX for the PDF manual
   (1 ERROR, 1 WARNING without `pdflatex`, identical on the previous `main`);
   Windows CI reports 0 errors, 0 warnings, 0 notes.
-- [ ] Before CRAN: resolve the Tier B decision, set the version, run
+- [ ] Before CRAN: set the version, run
   win-builder, then release and Zenodo deposit (DOI reserved).

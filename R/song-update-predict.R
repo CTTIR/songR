@@ -27,6 +27,11 @@
 #'   `retention = "prototypes"` and `"samples"`. The weights must be
 #'   non-negative and not both zero; `maxiter` is the iteration limit of the
 #'   L-BFGS-B optimisation.
+#' @param update_strategy `"online"` (default) uses the current coding vectors
+#'   for every row and caps growth at `ceiling(1.5 * m)`, where `m` is the
+#'   number of coding vectors before this update. `"umap_dispersion"` uses
+#'   the update schedule of the upstream branch at 76c768d, described below.
+#'   Choose the strategy separately on each call.
 #'
 #' @return An updated \code{"song_model"} object with grown codebook
 #'   incorporating the new data. `embedding` and `assignments` describe only
@@ -52,6 +57,16 @@
 #' An update continues the core SONG training from the stored coordinates and
 #' does not repeat the UMAP dispersion step of [song()]; the returned
 #' coordinates are those of the continued training.
+#'
+#' With `update_strategy = "umap_dispersion"`, neighbour searches use a
+#' snapshot of the coding vectors for each chunk (100 rows in the first
+#' epoch, 1000 thereafter). The growth threshold uses the squared median
+#' distance to the mean of the new data. Growth can start while there are
+#' at most `floor(1.5 * m)` vectors and completes the whole round. This
+#' allows up to `2 * floor(1.5 * m)` vectors. Graph memory grows quadratically
+#' with this count. As with online updates, the limit in [song()] applies
+#' only to the initial fit. Both strategies use raw features, append new
+#' vectors without recycling slots, and support all four retention modes.
 #'
 #' @section Layout retention:
 #' Training on new data moves existing coding vectors and their coordinates,
@@ -120,7 +135,7 @@ update.song_model <- function(object, X_new, epochs = 50L,
                               alpha = NULL, verbose = TRUE, ..., feature_manifest = NULL,
                               seed = NULL,
                               retention = c("none", "prototypes", "samples", "restore"),
-                              retention_control = NULL) {
+                              retention_control = NULL, update_strategy = "online") {
   .song_check_model(object, update = TRUE)
   .song_check_lineage(object)
   X_new <- validate_input(X_new)
@@ -163,8 +178,19 @@ update.song_model <- function(object, X_new, epochs = 50L,
   epochs <- as.integer(epochs)
   n_new  <- nrow(X_new)
 
-  # Python incremental: prototypes += prototypes * prot_inc_portion (50%)
-  max_protos <- as.integer(ceiling(nrow(object$C) * 1.5))
+  if (!is.character(update_strategy) || length(update_strategy) != 1L ||
+        !update_strategy %in% c("online", "umap_dispersion")) {
+    cli::cli_abort('`update_strategy` must be "online" or "umap_dispersion".')
+  }
+  chunked <- update_strategy == "umap_dispersion"
+  target <- nrow(object$C) * 1.5
+  max_protos <- if (chunked) floor(target) else ceiling(target)
+  # Allow for a complete growth round and native allocation headroom.
+  upper_bound <- if (chunked) 2 * max_protos else max_protos
+  if (upper_bound > .Machine$integer.max - 500) {
+    cli::cli_abort("The updated codebook would exceed the native size limit.")
+  }
+  max_protos <- as.integer(max_protos)
 
   # Reconstruct adj with diagonal if needed (backward compat)
   adj_mat <- if (!is.null(object$adj)) {
@@ -198,7 +224,8 @@ update.song_model <- function(object, X_new, epochs = 50L,
     max_prototypes = max_protos,
     lr_sigma       = lr_sigma,
     verbose        = verbose,
-    seed           = if (!is.null(seed)) as.integer(seed) else -1L
+    seed           = if (!is.null(seed)) as.integer(seed) else -1L,
+    chunked        = chunked
   ), scale = max(abs(X_new), abs(object$C)))
 
   if (retention != "none") {
@@ -212,6 +239,7 @@ update.song_model <- function(object, X_new, epochs = 50L,
     total_epochs
   }
   params$update_seed <- seed
+  params$update_strategy <- if (chunked) update_strategy else NULL
   params$retention <- retention
   params$retention_control <- retention_control
   total_input <- as.double(object$n_input) + n_new

@@ -6,6 +6,14 @@ and projected with default arguments are bit-identical to songR 1.0.0.
 
 ## Layout retention for incremental updates
 
+* `update(..., update_strategy = "umap_dispersion")` selects the chunked
+  update schedule from 76c768d with a scale-aware threshold. It completes
+  each growth round, so graph memory can be higher than with the default
+  `"online"` strategy. The incremental parity test uses this schedule
+  across all four modes with the original 22 criteria. The online strategy
+  still gives higher neighbourhood overlap than the reference for the
+  unretained update. Both comparisons are recorded in `PARITY.md`.
+
 * `update()` gains `retention = c("none", "prototypes", "samples", "restore")`
   and `retention_control = list(kl_weight, position_weight, maxiter)`. After
   the update, `"prototypes"` refines the previous coding vectors and their

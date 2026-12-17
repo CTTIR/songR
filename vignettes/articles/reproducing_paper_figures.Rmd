@@ -448,7 +448,7 @@ knitr::include_graphics("reference_parity_overlay.png")
 The upstream repository now has a second line of development, the branch
 `UMAP_dispersion` (validated here at commit 76c768d). Its core SONG kernels
 are unchanged from `master` (1ef8da5), which remains the reference for the
-tests above. songR adopts two of its additions as opt-in features, so the
+tests above. songR offers the following opt-in features, so the
 defaults and all results above are unchanged:
 
 - **Layout retention** for incremental updates, `update(retention = )`. The
@@ -460,6 +460,12 @@ defaults and all results above are unchanged:
   update moves old points less than the reference's, which grows more new
   coding vectors; the neighbourhood overlap of these baseline modes falls
   outside its pre-registered band.
+- **Chunked updates** with `update(update_strategy = "umap_dispersion")`
+  follow the reference distance schedule and complete each growth round.
+  In the same scenario all 22 pre-registered comparisons pass with this
+  strategy, including neighbourhood overlap for the unretained update
+  (0.149 in songR and 0.161 upstream on the recorded runs). The online
+  strategy remains the default.
 - **Dispersion presets**, `song(dispersion_control = "reference")` and
   `"umap_dispersion"`, which reproduce the gentle upstream refinement settings
   next to songR's stronger default.

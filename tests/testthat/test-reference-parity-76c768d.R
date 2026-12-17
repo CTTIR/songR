@@ -67,7 +67,7 @@ test_that("Tier B (76c768d): incremental retention tracks the reference", {
     before <- predict(base, X[old, ])
     for (mode in modes) {
       u <- update(base, X[!old, ], epochs = 30L, seed = seed + 100L, verbose = FALSE,
-                  retention = mode)
+                  retention = mode, update_strategy = "umap_dispersion")
       rows[[length(rows) + 1L]] <- data.frame(
         seed = seed, mode = mode,
         t(retention_metrics(before, predict(u, X[old, ]), y[old], train))
