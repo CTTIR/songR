@@ -110,9 +110,9 @@ Heller</h4>
 <div class="section level2">
 <h2 id="what-is-song">What is SONG?<a class="anchor" aria-label="anchor" href="#what-is-song"></a>
 </h2>
-<p>The Self-Organizing Nebulous Growths (SONG) algorithm is a parametric
-method for non-linear dimensionality reduction. Unlike t-SNE and UMAP,
-SONG supports <strong>incremental visualisation</strong>: when new data
+<p>Self-Organizing Nebulous Growths (SONG) is a parametric algorithm for
+non-linear dimensionality reduction. Unlike t-SNE and UMAP, SONG
+supports <strong>incremental visualisation</strong>: when new data
 arrive, training continues from the existing model instead of starting
 again from a new initialisation. SONG is also robust to noise and highly
 mixed clusters.</p>
@@ -193,8 +193,8 @@ Visualization. <em>IEEE TNNLS</em>, 32(10), 4588–4602.</p>
 <div class="section level2">
 <h2 id="incremental-visualisation">Incremental Visualisation<a class="anchor" aria-label="anchor" href="#incremental-visualisation"></a>
 </h2>
-<p>This is SONG’s key feature. We train on the first half of the data,
-then incrementally add the second half.</p>
+<p>This is SONG’s key feature. The first half of the data is used for
+initial training. The second half is then added incrementally.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Split data</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">)</span></span>
@@ -432,8 +432,8 @@ fast projection.</p>
 <p>For interactive exploration, launch the Shiny comparison app:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/run_songR_app.html">run_songR_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>This opens a browser-based interface to compare SONG, t-SNE, and UMAP
-side-by-side on your own data.</p>
+<p>The browser interface allows a direct comparison of SONG, t-SNE and
+UMAP on the same user-supplied data.</p>
 </div>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>

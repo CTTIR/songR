@@ -13,8 +13,8 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 
 ## Overview
 
-This article reproduces key experiments from the SONG paper using the
-`songR` package:
+Key experiments from the SONG paper are reproduced using the `songR`
+package:
 
 > Senanayake, D. A., Wang, W., Naik, S. H., & Halgamuge, S. (2021).
 > Self-Organizing Nebulous Growths for Robust and Incremental Data
@@ -47,8 +47,8 @@ The paper adds 2 new classes per step and tracks how each method handles
 the growing embedding. SONG updates incrementally; t-SNE and UMAP refit
 from scratch.
 
-Here we demonstrate the principle on the bundled `songR_blobs` dataset
-(8 clusters, 20D), adding 2 clusters per step:
+The procedure is illustrated with the supplied `songR_blobs` dataset (8
+clusters, 20D), adding 2 clusters at each step:
 
 ``` r
 
@@ -118,8 +118,8 @@ clusters are added, while SONG+Reinit recomputes the entire layout.
 ## Figure 5: Homogeneous Increments (Wong CyTOF)
 
 Homogeneous increments add more data of the same distribution. The paper
-uses Wong CyTOF data coloured by CCR7 expression. Here we demonstrate
-with blobs, adding random subsamples:
+uses Wong CyTOF data coloured by CCR7 expression. In the following
+example, random subsamples of the blobs are added successively:
 
 ``` r
 
@@ -331,7 +331,7 @@ in t-SNE.
 ## Table II / III: AMI Scores
 
 The paper reports AMI (Adjusted Mutual Information) after k-means
-clustering on the embeddings. Here we compute AMI on the blobs dataset:
+clustering on the embeddings. AMI is calculated for the blobs dataset:
 
 ``` r
 

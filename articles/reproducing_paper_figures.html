@@ -110,7 +110,7 @@ Heller</h4>
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<p>This article reproduces key experiments from the SONG paper using the
+<p>Key experiments from the SONG paper are reproduced using the
 <code>songR</code> package:</p>
 <blockquote>
 <p>Senanayake, D. A., Wang, W., Naik, S. H., &amp; Halgamuge, S. (2021).
@@ -143,9 +143,9 @@ full-scale reproductions with large datasets, see the
 <p>The paper adds 2 new classes per step and tracks how each method
 handles the growing embedding. SONG updates incrementally; t-SNE and
 UMAP refit from scratch.</p>
-<p>Here we demonstrate the principle on the bundled
-<code>songR_blobs</code> dataset (8 clusters, 20D), adding 2 clusters
-per step:</p>
+<p>The procedure is illustrated with the supplied
+<code>songR_blobs</code> dataset (8 clusters, 20D), adding 2 clusters at
+each step:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">)</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="va">songR_blobs</span><span class="op">$</span><span class="va">data</span></span>
@@ -208,8 +208,8 @@ entire layout.</p>
 <h2 id="figure-5-homogeneous-increments-wong-cytof">Figure 5: Homogeneous Increments (Wong CyTOF)<a class="anchor" aria-label="anchor" href="#figure-5-homogeneous-increments-wong-cytof"></a>
 </h2>
 <p>Homogeneous increments add more data of the same distribution. The
-paper uses Wong CyTOF data coloured by CCR7 expression. Here we
-demonstrate with blobs, adding random subsamples:</p>
+paper uses Wong CyTOF data coloured by CCR7 expression. In the following
+example, random subsamples of the blobs are added successively:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">songR_blobs</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="va">SEED</span><span class="op">)</span></span>
@@ -396,7 +396,7 @@ UMAP, arch shapes in t-SNE.</p>
 <h2 id="table-ii-iii-ami-scores">Table II / III: AMI Scores<a class="anchor" aria-label="anchor" href="#table-ii-iii-ami-scores"></a>
 </h2>
 <p>The paper reports AMI (Adjusted Mutual Information) after k-means
-clustering on the embeddings. Here we compute AMI on the blobs
+clustering on the embeddings. AMI is calculated for the blobs
 dataset:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"aricode"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>

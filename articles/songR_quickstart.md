@@ -17,8 +17,8 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 incremental, noise-tolerant dimensionality reduction technique for data
 visualisation. Unlike t-SNE and UMAP, SONG retains a parametric model
 that can be updated with new data without reinitialising the entire
-embedding. This makes SONG ideal for streaming data, incremental
-analysis, and noisy datasets.
+embedding. These properties make SONG particularly suitable for
+streaming data, incremental analysis and noisy datasets.
 
 The algorithm was developed by [Senanayake et
 al. (2021)](https://doi.org/10.1109/TNNLS.2020.3023941) and published in
@@ -68,8 +68,8 @@ print(model)
 #>   Epochs: 10 (max epochs)
 ```
 
-The model contains the 2D embedding for all input points. Let’s
-visualise it:
+The model contains the 2D embedding for all input points. The result can
+be visualised as follows:
 
 ``` r
 
@@ -110,11 +110,11 @@ cluster.](songR_quickstart_files/figure-html/blobs-1.png)
 
 ## Incremental Visualisation
 
-The key advantage of SONG is incremental updating. You can train on an
-initial batch of data and then add more data later without recomputing
-from scratch. Training continues from the existing model, so the layout
-stays close to the previous one, although prototypes and their
-coordinates may move. Use
+The key advantage of SONG is incremental updating. After initial
+training on one batch, subsequent data can be added without repeating
+the complete calculation. Training continues from the existing model, so
+the layout stays close to the previous one, although prototypes and
+their coordinates may move. Use
 [`predict()`](https://rdrr.io/r/stats/predict.html) with the unchanged
 model when coordinates must stay frozen.
 

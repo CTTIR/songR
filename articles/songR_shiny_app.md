@@ -13,8 +13,8 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 
 ## Overview
 
-songR includes a built-in Shiny application for interactive exploration
-of SONG embeddings. The app lets you:
+The Shiny application supplied with songR permits interactive
+exploration of SONG embeddings. Within the application, you can:
 
 - Use the built-in datasets (iris and `songR_blobs`) or upload a CSV
   file
@@ -30,8 +30,8 @@ of SONG embeddings. The app lets you:
 The comparison plots use the **viridis plasma** colour scale.
 
 The app is a viewer. Incremental updates, projection of new points and
-export of embeddings, plots or models are done in code; see the example
-workflow below.
+export of embeddings, plots or models are performed in code, as
+illustrated in the following workflow.
 
 ## Launching the App
 
@@ -96,8 +96,8 @@ The sidebar of the **Compare** page provides these controls:
 ## Dark Mode
 
 Click the moon/sun toggle button in the navbar to switch between light
-and dark mode. The preference is saved in your browser’s localStorage
-and restored on the next visit.
+and dark mode. The preference is stored in the browser’s localStorage
+and restored at the next visit.
 
 Dark mode adjusts:
 

@@ -13,12 +13,11 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 
 ## What is SONG?
 
-The Self-Organizing Nebulous Growths (SONG) algorithm is a parametric
-method for non-linear dimensionality reduction. Unlike t-SNE and UMAP,
-SONG supports **incremental visualisation**: when new data arrive,
-training continues from the existing model instead of starting again
-from a new initialisation. SONG is also robust to noise and highly mixed
-clusters.
+Self-Organizing Nebulous Growths (SONG) is a parametric algorithm for
+non-linear dimensionality reduction. Unlike t-SNE and UMAP, SONG
+supports **incremental visualisation**: when new data arrive, training
+continues from the existing model instead of starting again from a new
+initialisation. SONG is also robust to noise and highly mixed clusters.
 
 | Property            | SONG           | t-SNE     | UMAP      |
 |---------------------|----------------|-----------|-----------|
@@ -72,8 +71,8 @@ cluster.](introduction_files/figure-html/blobs-1.png)
 
 ## Incremental Visualisation
 
-This is SONG’s key feature. We train on the first half of the data, then
-incrementally add the second half.
+This is SONG’s key feature. The first half of the data is used for
+initial training. The second half is then added incrementally.
 
 ``` r
 
@@ -302,8 +301,8 @@ For interactive exploration, launch the Shiny comparison app:
 run_songR_app()
 ```
 
-This opens a browser-based interface to compare SONG, t-SNE, and UMAP
-side-by-side on your own data.
+The browser interface allows a direct comparison of SONG, t-SNE and UMAP
+on the same user-supplied data.
 
 ## Citation
 
