@@ -1,7 +1,7 @@
 bibentry(
   bibtype  = "Manual",
   title    = "songR: Self-Organizing Nebulous Growths for Dimensionality Reduction",
-  author   = person("R.", "Heller"),
+  author   = person("R.", "Heller", comment = c(ORCID = "0000-0001-8006-9742")),
   year     = "2026",
   note     = "R package version 1.0.0",
   url      = "https://github.com/CTTIR/songR",

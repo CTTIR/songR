@@ -4,7 +4,8 @@ Title: Self-Organizing Nebulous Growths for Dimensionality Reduction
 Version: 1.0.0
 Authors@R: c(
     person("R.", "Heller", role = c("aut", "cre", "cph"),
-           email = "raban.heller@uni-ulm.de"),
+           email = "raban.heller@uni-ulm.de",
+           comment = c(ORCID = "0000-0001-8006-9742")),
     person("Damith A.", "Senanayake", role = "cph",
            comment = "Author of the original SONG algorithm and its BSD-3-Clause Python implementation; see inst/COPYRIGHTS"))
 Description: A SONG-inspired tool for non-linear dimensionality reduction and
