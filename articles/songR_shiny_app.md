@@ -2,6 +2,9 @@
 
 ![songR logo](figures/logo.svg)![songR logo](figures/logo-dark.svg)
 
+The Zenodo DOI `10.5281/zenodo.21889964` is reserved for `songR` and
+will resolve after publication.
+
 [![R-CMD-check](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/CTTIR/songR/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/CTTIR/songR/actions/workflows/pkgdown.yaml/badge.svg)](https://cttir.github.io/songR/)
 [![Codecov test
